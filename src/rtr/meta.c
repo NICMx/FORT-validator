@@ -1,4 +1,5 @@
 #define _DEFAULT_SOURCE 1
+#define _DARWIN_C_SOURCE 1 /* timegm */
 
 #include "rtr/meta.h"
 

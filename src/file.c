@@ -1,4 +1,5 @@
 #define _DEFAULT_SOURCE 1 /* DT_REG et al */
+#define _DARWIN_C_SOURCE 1 /* DT_REG et al */
 
 #include "file.h"
 

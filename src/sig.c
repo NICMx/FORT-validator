@@ -1,3 +1,5 @@
+#define _DARWIN_C_SOURCE 1 /* SIGIOT */
+
 #include "sig.h"
 
 #include <errno.h>
@@ -147,7 +149,7 @@ register_signal_handlers(void)
 {
 	int const pes[] = { /* Program error signals */
 	    SIGFPE, SIGILL, SIGSEGV, SIGBUS, SIGABRT,
-	    SIGIOT, SIGTRAP, SIGSYS, SIGSTKFLT, 0
+	    SIGIOT, SIGTRAP, SIGSYS, /* SIGSTKFLT, */ 0
 	};
 	int const ts[] = { /* (Regular) termination signals (plus SIGUSR2) */
 	    SIGINT, SIGQUIT, SIGHUP, SIGUSR2, 0

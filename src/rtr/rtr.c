@@ -380,6 +380,7 @@ handle_request(struct rtr_request *req)
 	default:
 		/* Should have been catched during constructor */
 		pr_panic("Unexpected PDU type: %u", req->pdu.type);
+		error = EINVAL;
 	}
 
 	rtreq_destroy(req);
