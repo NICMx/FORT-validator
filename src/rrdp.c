@@ -840,13 +840,16 @@ json2step(json_t *json, char const *serial, struct files_ht *files,
     struct rrdp_step **result)
 {
 	struct rrdp_step *step;
+	char const *errmsg;
 	int error;
 
 	step = pmalloc(sizeof(struct rrdp_step));
 
-	error = str2serial(serial, &step->serial);
-	if (error)
+	errmsg = str2serial(serial, &step->serial);
+	if (errmsg) {
+		error = pr_err("Cannot parse serial '%s': %s", serial, errmsg);
 		goto step;
+	}
 	error = json2filerefs(json, "files", files, &step->files);
 	if (error < 0)
 		goto serial;

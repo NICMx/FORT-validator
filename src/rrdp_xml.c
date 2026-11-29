@@ -119,18 +119,38 @@ serial_equals(struct rrdp_serial *a, struct rrdp_serial *b)
 	return BN_cmp(a->num, b->num) == 0;
 }
 
-int
-str2serial(char const *str, struct rrdp_serial *serial)
+static char const *
+strn2serial(char const *str, size_t slen, struct rrdp_serial *serial)
 {
+	char const *error;
+
+	if (slen > MAX_SERIAL_SIZE)
+		return "Serial string too long";
+
 	serial->num = BN_create();
-	serial->str = pstrdup(str);
+	serial->str = pstrndup(str, slen);
 	if (!BN_dec2bn(&serial->num, serial->str)) {
-		BN_free(serial->num);
-		free(serial->str);
-		return pr_err("Not a serial number: %s", str);
+		error = "Not a serial number";
+		goto fail;
+	}
+	if (BN_is_negative(serial->num)) {
+		error = "Serial is negative";
+		goto fail;
 	}
 
-	return 0;
+	return NULL;
+
+fail:	BN_free(serial->num);
+	serial->num = NULL;
+	free(serial->str);
+	serial->str = NULL;
+	return error;
+}
+
+char const *
+str2serial(char const *str, struct rrdp_serial *serial)
+{
+	return strn2serial(str, strlen(str), serial);
 }
 
 void
@@ -939,34 +959,16 @@ static enum token_read_result
 init_serial(struct rrdp_xml_reader *rdr, struct rrdp_serial *serial,
     struct xml_token *tkn, char const *what)
 {
-	char *str;
-	BIGNUM *num;
+	char const *errmsg;
 
-	if (tkn->len > MAX_SERIAL_SIZE) {
-		pr_err("(Line %u) <%s> serial is too long: %zu chars",
-		    rdr->line, what, tkn->len);
+	errmsg = strn2serial(tkn->str, tkn->len, serial);
+	if (errmsg) {
+		pr_err("(Line %u) Cannot parse serial '%.*s': %s",
+		    rdr->line, (int)tkn->len, tkn->str, errmsg);
 		return TRR_ERR;
 	}
 
-	str = pstrndup(tkn->str, tkn->len);
-	num = BN_create();
-
-	if (BN_dec2bn(&num, str) == 0) {
-		pr_err("(Line %u) Not a number: %s", rdr->line, str);
-		goto fail;
-	}
-	if (BN_is_negative(num)) {
-		pr_err("(Line %u) Negative serial: %s", rdr->line, str);
-		goto fail;
-	}
-
-	serial->str = str;
-	serial->num = num;
 	return TRR_OK;
-
-fail:	free(str);
-	BN_free(num);
-	return TRR_ERR;
 }
 
 static enum token_read_result

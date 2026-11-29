@@ -82,7 +82,7 @@ add_step(struct rrdp_ctx *ctx, char const *serial, int hashchr, ...)
 	step = pzalloc(sizeof(struct rrdp_step));
 	TAILQ_INSERT_TAIL(&ctx->steps, step, lh);
 
-	ck_assert_int_eq(0, str2serial(serial, &step->serial));
+	ck_assert_ptr_eq(NULL, str2serial(serial, &step->serial));
 
 	va_start(ap, hashchr);
 	while ((file = va_arg(ap, struct cache_file *)) != NULL)

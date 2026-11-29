@@ -18,7 +18,7 @@ struct rrdp_serial {
 
 void serial_copy(struct rrdp_serial *, struct rrdp_serial *);
 bool serial_equals(struct rrdp_serial *, struct rrdp_serial *);
-int str2serial(char const *, struct rrdp_serial *);
+char const *str2serial(char const *, struct rrdp_serial *);
 void serial_cleanup(struct rrdp_serial *);
 
 struct rrdp_id {

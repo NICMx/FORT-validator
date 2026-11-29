@@ -691,7 +691,7 @@ START_TEST(notif_long_serial)
 	/* 65 characters */
 	init_xml1(
 		NOTIF_SERIAL(CHR64 "9") "\n" NSNAPSHOT "\n" NOTIF_END,
-		"(Line 1) <notification> serial is too long: 65 chars"
+		"(Line 1) Cannot parse serial '" CHR64 "9': Serial string too long"
 	);
 	fetch_notif_error();
 }
@@ -726,7 +726,7 @@ START_TEST(notif_long_delta_serial)
 				"uri=\"https://a/d65.xml\" "
 				"hash=\"" HASH "\"/>\n"
 		NOTIF_END;
-	init_xml1(XML, "(Line 3) <delta> serial is too long: 65 chars");
+	init_xml1(XML, "(Line 3) Cannot parse serial '" CHR64 "9': Serial string too long");
 	fetch_notif_error();
 }
 END_TEST
@@ -907,7 +907,7 @@ START_TEST(notif_bad_data_types)
 		"(Line 1) <notification> xmlns is not " XMLNS ": http://wx3.ripe.net/rpki/rrdp",
 		"(Line 1) <notification> version is not 1: 2",
 		"(Line 1) session_id has illegal character: *",
-		"(Line 1) Negative serial: -1",
+		"(Line 1) Cannot parse serial '-1': Serial is negative",
 		"(Line 2) Not a valid hash: 0g23456789abcdefABCDEF0123456789abcdefABCDEF0123456789abcdefABCD",
 		"(Line 2) 'https://h[o]st/9d8/3/snapshot.xml' is not a valid URI: Illegal character in host component",
 		"(Line 2) 'https://ho st/9d-8/3/snapshot.xml' is not a valid URI: Illegal character in host component",
@@ -944,7 +944,7 @@ explode_snapshot(char const *ss_hash)
 	ck_assert_int_eq(0, hash_setup());
 
 	notif.session.session_id = "abcd";
-	ck_assert_int_eq(0, str2serial("12", &notif.session.serial));
+	ck_assert_ptr_eq(NULL, str2serial("12", &notif.session.serial));
 	__URI_INIT(&notif.snapshot.uri, "https://a/s.xml");
 	ck_assert_int_eq(0, str2hash(ss_hash, strlen(ss_hash), &notif.snapshot.hash));
 	notif.url = &url;
@@ -970,7 +970,7 @@ explode_snapshot_error(char const *errmsg)
 	ck_assert_int_eq(0, hash_setup());
 
 	notif.session.session_id = "abcd";
-	ck_assert_int_eq(0, str2serial("12", &notif.session.serial));
+	ck_assert_ptr_eq(NULL, str2serial("12", &notif.session.serial));
 	__URI_INIT(&notif.snapshot.uri, "https://a/s.xml");
 	memset(&notif.snapshot.hash, 0, sizeof(notif.snapshot.hash));
 	notif.snapshot.hash.set = true;
@@ -1387,10 +1387,10 @@ explode_delta(char const *ss_hash, struct files_ht *files,
 	ck_assert_int_eq(0, hash_setup());
 
 	notif.session.session_id = "abcd";
-	ck_assert_int_eq(0, str2serial("12", &notif.session.serial));
+	ck_assert_ptr_eq(NULL, str2serial("12", &notif.session.serial));
 	notif.url = &url;
 	__URI_INIT(&url, NOTIF_URL);
-	ck_assert_int_eq(0, str2serial("10", &delta.serial));
+	ck_assert_ptr_eq(NULL, str2serial("10", &delta.serial));
 	__URI_INIT(&delta.meta.uri, "https://a/d10.xml");
 	ck_assert_int_eq(0, str2hash(ss_hash, strlen(ss_hash), &delta.meta.hash));
 	cseq_init(&seq, "tmp/rrdp", 12, false);
