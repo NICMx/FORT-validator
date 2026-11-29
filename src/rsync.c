@@ -684,8 +684,10 @@ spawner_run(void)
 		pr_trc(RSP "Woke up because of input.");
 		p = 1;
 		LIST_FOREACH_SAFE(task, &tasks.active, lh, tmp) {
-			if (maybe_expire(&tasks, task, &now))
+			if (maybe_expire(&tasks, task, &now)) {
+				p += 2;
 				continue;
+			}
 
 			if (handle_rsync_fd(&pfds[p], p)) {
 				pr_trc(RSP "Task %d: Stdout closed.",
@@ -711,7 +713,8 @@ spawner_run(void)
 
 cont:		free(pfds);
 	} while ((pssk.rd.fd != -1 || tasks.a > 0));
-	pr_trc(RSP "The parent stream is closed and there are no rsync tasks running. Cleaning up...");
+	pr_trc(RSP "The pipe to the main Fort process is closed, "
+	    "and there are no rsync tasks running. Cleaning up...");
 
 	LIST_FOREACH_SAFE(task, &tasks.active, lh, tmp) {
 		kill_subprocess(task);
