@@ -3,10 +3,10 @@
 
 #include <sys/queue.h>
 #include "types/address.h"
-#include "types/aspa.h"
 #include "types/router_key.h"
 #include "types/serial.h"
 #include "types/uthash.h"
+#include "types/vap.h"
 #include "types/vrp.h"
 
 struct vp_table;

@@ -3,8 +3,8 @@
 
 #include "rtr/meta.h"
 #include "rtr/pdu.h"
-#include "types/aspa.h"
 #include "types/router_key.h"
+#include "types/vap.h"
 #include "types/vrp.h"
 
 #define FLAG_WITHDRAWAL		0

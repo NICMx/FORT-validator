@@ -1,5 +1,5 @@
-#ifndef SRC_TYPES_ASPA_H_
-#define SRC_TYPES_ASPA_H_
+#ifndef SRC_TYPES_VAP_H_
+#define SRC_TYPES_VAP_H_
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -38,4 +38,4 @@ int vap_print(struct vap const *, void *);
 
 bool providers_equal(struct aspa_providers *, struct aspa_providers *);
 
-#endif /* SRC_TYPES_ASPA_H_ */
+#endif /* SRC_TYPES_VAP_H_ */

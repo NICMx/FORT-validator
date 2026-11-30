@@ -12,10 +12,10 @@
 #include "rtr/meta.c"
 #include "rtr/pdu.c"
 #include "rtr/pdu_handler.c"
-#include "types/aspa.c"
 #include "types/path.c"
 #include "types/router_key.c"
 #include "types/serial.c"
+#include "types/vap.c"
 
 struct sent_pdu {
 	enum pdu_type type;

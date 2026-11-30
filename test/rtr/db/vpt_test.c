@@ -6,9 +6,9 @@
 #include "file.c"
 #include "mock.c"
 #include "types/address.c"
-#include "types/aspa.c"
 #include "types/router_key.c"
 #include "types/serial.c"
+#include "types/vap.c"
 #include "types/vrp.c"
 #include "rtr/db/vpt.c"
 
