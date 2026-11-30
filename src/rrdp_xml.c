@@ -40,7 +40,7 @@
 #define MAX_TKN_SIZE ((size_t)1024u)
 #endif
 
-/* Current longest RRDP tag/attr + 1; strlen("notification") + 1*/
+/* Current longest RRDP tag/attr + 1; strlen("notification") + 1 */
 #define MAX_NAME_SIZE 13
 
 /* Needs to be fairly small, otherwise libcrypto BIGNUM lags */
@@ -464,7 +464,7 @@ find_not_NameChar(struct rrdp_xml_reader *rdr, struct xml_token *tkn,
 	}
 
 	pr_err("(Line %u) Name has too many characters: %.*s%.*s(...)",
-	    rdr->line, (int)tkn->len, tkn->str, (int)(c - tkn->len), rdr->buf);
+	    rdr->line, (int)tkn->len, tkn->str, (int)c, rdr->buf);
 	return TRR_ERR;
 }
 
