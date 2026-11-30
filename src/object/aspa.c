@@ -125,7 +125,7 @@ cancel:	free(providers);
 }
 
 static int
-__handle_aspa(struct validation_thread *vt, struct ASProviderAttestation *asn1,
+collect_aspa(struct validation_thread *vt, struct ASProviderAttestation *asn1,
     struct resources *parent)
 {
 	struct aspa *aspa;
@@ -140,15 +140,15 @@ __handle_aspa(struct validation_thread *vt, struct ASProviderAttestation *asn1,
 
 	error = parse_customer(&asn1->customerASID, parent, &aspa->customer);
 	if (error)
-		goto end;
-
+		goto fail;
 	error = parse_providers(&asn1->providers, aspa);
 	if (error)
-		goto end;
+		goto fail;
 
-	error = rtrhandler_handle_aspa(vt->tbl, aspa);
+	vpt_add_vap(vt->tbl, aspa);
+	return 0;
 
-end:	aspa_refput(aspa);
+fail:	aspa_refput(aspa);
 	return error;
 }
 
@@ -183,7 +183,7 @@ aspa_traverse(struct validation_thread *vt, struct cache_mapping const *map,
 	error = signed_object_validate(&so, &ee, &arcs);
 	if (error)
 		goto end4;
-	error = __handle_aspa(vt, aspa, ee.resources);
+	error = collect_aspa(vt, aspa, ee.resources);
 
 end4:	cer_cleanup(&ee);
 	ASN_STRUCT_FREE(asn_DEF_ASProviderAttestation, aspa);

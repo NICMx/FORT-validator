@@ -46,21 +46,21 @@ static const unsigned char db_imp_spk[] = {
 };
 
 static void
-add_v4(struct vp_table *tbl, char const *ip, uint8_t plen, uint8_t mlen, uint32_t as)
+add_v4(struct vrp_list *vrps, char const *ip, uint8_t plen, uint8_t mlen, uint32_t as)
 {
 	struct ipv4_prefix pfx = { 0 };
 	ck_assert_int_eq(1, inet_pton(AF_INET, ip, &pfx.addr));
 	pfx.len = plen;
-	ck_assert_int_eq(0, rtrhandler_handle_vrp4(tbl, as, &pfx, mlen));
+	vrps_queue_v4(vrps, as, &pfx, mlen);
 }
 
 static void
-add_v6(struct vp_table *tbl, char const *ip, uint8_t plen, uint8_t mlen, uint32_t as)
+add_v6(struct vrp_list *vrps, char const *ip, uint8_t plen, uint8_t mlen, uint32_t as)
 {
 	struct ipv6_prefix pfx = { 0 };
 	ck_assert_int_eq(1, inet_pton(AF_INET6, ip, &pfx.addr));
 	pfx.len = plen;
-	ck_assert_int_eq(0, rtrhandler_handle_vrp6(tbl, as, &pfx, mlen));
+	vrps_queue_v6(vrps, as, &pfx, mlen);
 }
 
 static void
@@ -81,16 +81,21 @@ _add_aspa(struct vp_table *tbl, uint32_t customer)
 	aspa->providers.asids[1] = 200;
 	aspa->providers.asids[2] = 300;
 	aspa->providers.count = 3;
-	aspa->refs = 0;
+	aspa->refs = 1;
 
-	ck_assert_int_eq(0, rtrhandler_handle_aspa(tbl, aspa));
+	vpt_add_vap(tbl, aspa);
 }
 
 static void
 mock_resources(struct vp_table *tbl, uint32_t as)
 {
-	add_v4(tbl, "192.0.2.0", 24, 32, as);
-	add_v6(tbl, "200:db8::", 96, 120, as);
+	struct vrp_list list;
+
+	STAILQ_INIT(&list);
+	add_v4(&list, "192.0.2.0", 24, 32, as);
+	add_v6(&list, "200:db8::", 96, 120, as);
+	vrps_commit(tbl, &list);
+
 	add_rk(tbl, as);
 	_add_aspa(tbl, as);
 }
@@ -604,12 +609,18 @@ END_TEST
 static void
 mock_order(struct vp_table *tbl, bool both)
 {
-	add_v4(tbl, "192.0.2.0", 24, 24, 2);
-	add_v6(tbl, "2001:db8:1::", 48, 48, 2);
+	struct vrp_list list;
+
+	STAILQ_INIT(&list);
+
+	add_v4(&list, "192.0.2.0", 24, 24, 2);
+	add_v6(&list, "2001:db8:1::", 48, 48, 2);
 	if (both) {
-		add_v4(tbl, "198.51.100.0", 24, 24, 1);
-		add_v6(tbl, "2001:db8:2::", 48, 48, 1);
+		add_v4(&list, "198.51.100.0", 24, 24, 1);
+		add_v6(&list, "2001:db8:2::", 48, 48, 1);
 	}
+
+	vrps_commit(tbl, &list);
 }
 
 START_TEST(test_delta_order)

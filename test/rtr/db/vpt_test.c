@@ -109,11 +109,13 @@ foreach_vrp_cb(struct vrp const *vrp, void *arg)
 
 START_TEST(test_basic_vrp)
 {
+	struct vrp_list list;
 	struct ipv4_prefix prefix4;
 	struct ipv6_prefix prefix6;
 	struct vp_table *table;
 	array_index i;
 
+	STAILQ_INIT(&list);
 	table = vpt_create();
 	ck_assert_ptr_ne(NULL, table);
 
@@ -123,47 +125,49 @@ START_TEST(test_basic_vrp)
 	prefix6.len = 120;
 
 	/* Duplicates should be transparently not re-added. */
-	ck_assert_int_eq(0, rtrhandler_handle_vrp4(table, 10, &prefix4, 32));
-	ck_assert_int_eq(0, rtrhandler_handle_vrp4(table, 10, &prefix4, 32));
+	vrps_queue_v4(&list, 10, &prefix4, 32);
+	vrps_queue_v4(&list, 10, &prefix4, 32);
 
 	/* Change the AS slightly */
-	ck_assert_int_eq(0, rtrhandler_handle_vrp4(table, 11, &prefix4, 32));
-	ck_assert_int_eq(0, rtrhandler_handle_vrp4(table, 11, &prefix4, 32));
+	vrps_queue_v4(&list, 11, &prefix4, 32);
+	vrps_queue_v4(&list, 11, &prefix4, 32);
 
 	/* Change the prefix slightly */
 	prefix4.addr.s_addr = ADDR2;
-	ck_assert_int_eq(0, rtrhandler_handle_vrp4(table, 10, &prefix4, 32));
-	ck_assert_int_eq(0, rtrhandler_handle_vrp4(table, 10, &prefix4, 32));
+	vrps_queue_v4(&list, 10, &prefix4, 32);
+	vrps_queue_v4(&list, 10, &prefix4, 32);
 
 	prefix4.addr.s_addr = ADDR1;
 	prefix4.len = 25;
-	ck_assert_int_eq(0, rtrhandler_handle_vrp4(table, 10, &prefix4, 32));
-	ck_assert_int_eq(0, rtrhandler_handle_vrp4(table, 10, &prefix4, 32));
+	vrps_queue_v4(&list, 10, &prefix4, 32);
+	vrps_queue_v4(&list, 10, &prefix4, 32);
 
 	/* Change the max prefix length (counts as duplicate) */
 	prefix4.len = 24;
-	ck_assert_int_eq(0, rtrhandler_handle_vrp4(table, 10, &prefix4, 30));
-	ck_assert_int_eq(0, rtrhandler_handle_vrp4(table, 10, &prefix4, 30));
+	vrps_queue_v4(&list, 10, &prefix4, 30);
+	vrps_queue_v4(&list, 10, &prefix4, 30);
 
 	/* IPv6 */
-	ck_assert_int_eq(0, rtrhandler_handle_vrp6(table, 10, &prefix6, 128));
-	ck_assert_int_eq(0, rtrhandler_handle_vrp6(table, 10, &prefix6, 128));
+	vrps_queue_v6(&list, 10, &prefix6, 128);
+	vrps_queue_v6(&list, 10, &prefix6, 128);
 
-	ck_assert_int_eq(0, rtrhandler_handle_vrp6(table, 11, &prefix6, 128));
-	ck_assert_int_eq(0, rtrhandler_handle_vrp6(table, 11, &prefix6, 128));
+	vrps_queue_v6(&list, 11, &prefix6, 128);
+	vrps_queue_v6(&list, 11, &prefix6, 128);
 
 	in6_addr_init(&prefix6.addr, 0x20010DB8u, 0, 0, 2);
-	ck_assert_int_eq(0, rtrhandler_handle_vrp6(table, 10, &prefix6, 128));
-	ck_assert_int_eq(0, rtrhandler_handle_vrp6(table, 10, &prefix6, 128));
+	vrps_queue_v6(&list, 10, &prefix6, 128);
+	vrps_queue_v6(&list, 10, &prefix6, 128);
 
 	in6_addr_init(&prefix6.addr, 0x20010DB8u, 0, 0, 1);
 	prefix6.len = 121;
-	ck_assert_int_eq(0, rtrhandler_handle_vrp6(table, 10, &prefix6, 128));
-	ck_assert_int_eq(0, rtrhandler_handle_vrp6(table, 10, &prefix6, 128));
+	vrps_queue_v6(&list, 10, &prefix6, 128);
+	vrps_queue_v6(&list, 10, &prefix6, 128);
 
 	prefix6.len = 120;
-	ck_assert_int_eq(0, rtrhandler_handle_vrp6(table, 10, &prefix6, 127));
-	ck_assert_int_eq(0, rtrhandler_handle_vrp6(table, 10, &prefix6, 127));
+	vrps_queue_v6(&list, 10, &prefix6, 127);
+	vrps_queue_v6(&list, 10, &prefix6, 127);
+
+	vrps_commit(table, &list);
 
 	/* Check table contents */
 	memset(vrps_found, 0, sizeof(vrps_found));
@@ -260,19 +264,19 @@ START_TEST(test_basic_aspa)
 	ck_assert_ptr_ne(NULL, table);
 
 	/* Duplicates should be transparently not re-added. */
-	ck_assert_int_eq(0, rtrhandler_handle_aspa(table, create_aspa(1, 100, 200, 300, -1)));
-	ck_assert_int_eq(0, rtrhandler_handle_aspa(table, create_aspa(1, 100, 200, 300, -1)));
+	vpt_add_vap(table, create_aspa(1, 100, 200, 300, -1));
+	vpt_add_vap(table, create_aspa(1, 100, 200, 300, -1));
 
 	/* Change the customer slightly */
-	ck_assert_int_eq(0, rtrhandler_handle_aspa(table, create_aspa(2, 100, 200, 300, -1)));
-	ck_assert_int_eq(0, rtrhandler_handle_aspa(table, create_aspa(2, 100, 200, 300, -1)));
+	vpt_add_vap(table, create_aspa(2, 100, 200, 300, -1));
+	vpt_add_vap(table, create_aspa(2, 100, 200, 300, -1));
 
 	/* Provider merges */
-	ck_assert_int_eq(0, rtrhandler_handle_aspa(table, create_aspa(3, 500, 600, 700, -1)));
-	ck_assert_int_eq(0, rtrhandler_handle_aspa(table, create_aspa(3, 800, 900, -1)));
+	vpt_add_vap(table, create_aspa(3, 500, 600, 700, -1));
+	vpt_add_vap(table, create_aspa(3, 800, 900, -1));
 
-	ck_assert_int_eq(0, rtrhandler_handle_aspa(table, create_aspa(4, 500, 600, 700, -1)));
-	ck_assert_int_eq(0, rtrhandler_handle_aspa(table, create_aspa(4, 600, 800, -1)));
+	vpt_add_vap(table, create_aspa(4, 500, 600, 700, -1));
+	vpt_add_vap(table, create_aspa(4, 600, 800, -1));
 
 	/* Check table contents */
 	memset(vrps_found, 0, sizeof(vrps_found));

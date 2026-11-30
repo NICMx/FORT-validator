@@ -68,30 +68,15 @@ slurm_pfx_filters_apply(struct vrp const *vrp, void *arg)
 static int
 slurm_pfx_assertions_add(struct slurm_prefix *prefix, void *arg)
 {
-	struct vp_table *table = arg;
-	struct ipv4_prefix prefix4;
-	struct ipv6_prefix prefix6;
-	struct vrp vrp;
+	struct hashable_vrp *node;
 
-	vrp = prefix->vrp;
+	node = pzalloc(sizeof(struct hashable_vrp));
+	node->data = prefix->vrp;
 	if ((prefix->data_flag & SLURM_PFX_FLAG_MAX_LENGTH) == 0)
-		vrp.max_prefix_length = vrp.prefix_length;
+		node->data.max_prefix_length = node->data.prefix_length;
+	vpt_add_vrp(arg, node);
 
-	if (vrp.addr_fam == AF_INET) {
-		prefix4.addr = vrp.prefix.v4;
-		prefix4.len = vrp.prefix_length;
-		return rtrhandler_handle_vrp4(table, vrp.asn, &prefix4,
-		    vrp.max_prefix_length);
-	}
-	if (vrp.addr_fam == AF_INET6) {
-		prefix6.addr = vrp.prefix.v6;
-		prefix6.len = vrp.prefix_length;
-		return rtrhandler_handle_vrp6(table, vrp.asn, &prefix6,
-		    vrp.max_prefix_length);
-	}
-
-	pr_panic("Unknown addr family type: %u", vrp.addr_fam);
-	return EINVAL; /* Warning shutupper */
+	return 0;
 }
 
 static int

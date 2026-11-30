@@ -7,22 +7,6 @@
 #include "log.h"
 #include "rtr/meta.h"
 #include "types/array.h"
-#include "types/uthash.h"
-
-struct hashable_vrp {
-	struct vrp data;
-	UT_hash_handle hh;
-};
-
-struct hashable_key {
-	struct router_key data;
-	UT_hash_handle hh;
-};
-
-struct hashable_aspa {
-	struct aspa *v;
-	UT_hash_handle hh;
-};
 
 /*
  * The dataset that results from a validation cycle.
@@ -36,7 +20,7 @@ struct hashable_aspa {
 struct vp_table {
 	struct hashable_vrp *vrps;
 	struct hashable_key *router_keys;
-	struct hashable_aspa *aspas;
+	struct hashable_vap *aspas;
 
 	unsigned int total_vrps_v4;
 	unsigned int total_vrps_v6;
@@ -63,7 +47,7 @@ vpt_destroy(struct vp_table *table)
 {
 	struct hashable_vrp *vrp, *tmpv;
 	struct hashable_key *rk, *tmpk;
-	struct hashable_aspa *aspa, *tmpa;
+	struct hashable_vap *aspa, *tmpa;
 
 	if (table == NULL)
 		return;
@@ -91,26 +75,13 @@ vpt_destroy(struct vp_table *table)
 	free(table);
 }
 
-static int
-add_vrp(struct vp_table *table, struct hashable_vrp *new)
+/* Does not lock the mutex! */
+void
+vpt_add_vrp(struct vp_table *table, struct hashable_vrp *new)
 {
 	struct hashable_vrp *old;
-	int error;
 
-	mutex_lock(&table->lock);
-
-	errno = 0;
 	HASH_REPLACE(hh, table->vrps, data, sizeof(new->data), new, old);
-	error = errno;
-
-	mutex_unlock(&table->lock);
-
-	if (error) {
-		pr_err("VRP couldn't be added to hash table: %s",
-		    strerror(error));
-		return error;
-	}
-
 	if (old == NULL) {
 		switch (new->data.addr_fam) {
 		case AF_INET:	table->total_vrps_v4++; break;
@@ -119,36 +90,9 @@ add_vrp(struct vp_table *table, struct hashable_vrp *new)
 	} else {
 		free(old);
 	}
-
-	return 0;
 }
 
-static int
-add_router_key(struct vp_table *table, struct hashable_key *new)
-{
-	struct hashable_key *old;
-	int error;
-
-	mutex_lock(&table->lock);
-
-	errno = 0;
-	HASH_REPLACE(hh, table->router_keys, data, sizeof(new->data), new, old);
-	error = errno;
-
-	mutex_unlock(&table->lock);
-
-	if (error) {
-		pr_err("Router Key couldn't be added to hash table: %s",
-		    strerror(error));
-		return error;
-	}
-	if (old != NULL)
-		free(old);
-
-	return 0;
-}
-
-/* Assumes the lists are already sorted. Places the result in @new. */
+/* Assumes the lists are already sorted. */
 static struct aspa_providers
 merge_providers(struct aspa_providers *old, struct aspa_providers *new)
 {
@@ -204,25 +148,20 @@ merge_providers(struct aspa_providers *old, struct aspa_providers *new)
 	return result;
 }
 
-static int
-add_aspa(struct vp_table *table, struct hashable_aspa *new)
+/*
+ * Does not lock the mutex!
+ * Steals ownership of new->v.
+ */
+static void
+__vpt_add_vap(struct vp_table *table, struct hashable_vap *new)
 {
-	struct hashable_aspa *old;
+	struct hashable_vap *old;
 	struct aspa_providers merge;
-	int error;
 
 	pr_trc("Adding ASPA for customer %u", new->v->customer);
 
-	errno = 0;
 	HASH_REPLACE(hh, table->aspas, v->customer, sizeof(new->v->customer),
 	    new, old);
-	error = errno;
-
-	if (error) {
-		pr_err("Cannot store ASPA: %s", strerror(error));
-		return error;
-	}
-
 	if (old != NULL) {
 		merge = merge_providers(&old->v->providers, &new->v->providers);
 
@@ -233,6 +172,42 @@ add_aspa(struct vp_table *table, struct hashable_aspa *new)
 		free(old->v);
 		free(old);
 	}
+}
+
+void
+vpt_add_vap(struct vp_table *table, struct aspa *vap)
+{
+	struct hashable_vap *node;
+
+	node = pzalloc(sizeof(struct hashable_vap));
+	node->v = vap;
+
+	mutex_lock(&table->lock);
+	__vpt_add_vap(table, node);
+	mutex_unlock(&table->lock);
+}
+
+static int
+add_router_key(struct vp_table *table, struct hashable_key *new)
+{
+	struct hashable_key *old;
+	int error;
+
+	mutex_lock(&table->lock);
+
+	errno = 0;
+	HASH_REPLACE(hh, table->router_keys, data, sizeof(new->data), new, old);
+	error = errno;
+
+	mutex_unlock(&table->lock);
+
+	if (error) {
+		pr_err("Router Key couldn't be added to hash table: %s",
+		    strerror(error));
+		return error;
+	}
+	if (old != NULL)
+		free(old);
 
 	return 0;
 }
@@ -243,16 +218,12 @@ vpt_join(struct vp_table *dst, struct vp_table *src)
 {
 	struct hashable_vrp *vrp, *tmpv;
 	struct hashable_key *rk, *tmpk;
-	struct hashable_aspa *aspa, *tmpa;
+	struct hashable_vap *aspa, *tmpa;
 	int error;
 
 	HASH_ITER(hh, src->vrps, vrp, tmpv) {
 		HASH_DEL(src->vrps, vrp);
-		error = add_vrp(dst, vrp);
-		if (error) {
-			free(vrp);
-			return error;
-		}
+		vpt_add_vrp(dst, vrp);
 	}
 
 	HASH_ITER(hh, src->router_keys, rk, tmpk) {
@@ -266,12 +237,7 @@ vpt_join(struct vp_table *dst, struct vp_table *src)
 
 	HASH_ITER(hh, src->aspas, aspa, tmpa) {
 		HASH_DEL(src->aspas, aspa);
-		error = add_aspa(dst, aspa);
-		if (error) {
-			aspa_refput(aspa->v);
-			free(aspa);
-			return error;
-		}
+		__vpt_add_vap(dst, aspa);
 	}
 
 	return 0;
@@ -343,7 +309,7 @@ cmp_rk(struct hashable_key *_a, struct hashable_key *_b)
 }
 
 static int
-cmp_aspa(struct hashable_aspa *a, struct hashable_aspa *b)
+cmp_aspa(struct hashable_vap *a, struct hashable_vap *b)
 {
 	return cmp_u32(a->v->customer, b->v->customer);
 }
@@ -465,7 +431,7 @@ static int
 cache_aspas(struct vp_table *table, serial_t serial)
 {
 	FILE *file = NULL;
-	struct hashable_aspa *aspa, *tmpa;
+	struct hashable_vap *aspa, *tmpa;
 	array_index i;
 	int err;
 
@@ -583,7 +549,7 @@ vpt_foreach_rk(struct vp_table const *table, rk_foreach_cb cb, void *arg)
 int
 vpt_foreach_aspa(struct vp_table const *table, aspa_foreach_cb cb, void *arg)
 {
-	struct hashable_aspa *node, *tmp;
+	struct hashable_vap *node, *tmp;
 	int error;
 
 	HASH_ITER(hh, table->aspas, node, tmp) {
@@ -593,6 +559,75 @@ vpt_foreach_aspa(struct vp_table const *table, aspa_foreach_cb cb, void *arg)
 	}
 
 	return 0;
+}
+
+static void
+trc_vrp(struct vrp *vrp)
+{
+	char buf[INET6_ADDRSTRLEN];
+	pr_trc("Adding VRP: %s/%u-%u => %u",
+	    inet_ntop(vrp->addr_fam, &vrp->prefix, buf, INET6_ADDRSTRLEN),
+	    vrp->prefix_length, vrp->max_prefix_length, vrp->asn);
+}
+
+void
+vrps_queue_v4(struct vrp_list *vrps, uint32_t as, struct ipv4_prefix *pfx,
+    uint8_t maxlen)
+{
+	struct hashable_vrp *vrp;
+
+	vrp = pzalloc(sizeof(struct hashable_vrp));
+	vrp->data.asn = as;
+	vrp->data.prefix.v4 = pfx->addr;
+	vrp->data.prefix_length = pfx->len;
+	vrp->data.max_prefix_length = maxlen;
+	vrp->data.addr_fam = AF_INET;
+	STAILQ_INSERT_TAIL(vrps, vrp, lh);
+}
+
+void
+vrps_queue_v6(struct vrp_list *vrps, uint32_t as, struct ipv6_prefix *pfx,
+    uint8_t maxlen)
+{
+	struct hashable_vrp *vrp;
+
+	vrp = pzalloc(sizeof(struct hashable_vrp));
+	vrp->data.asn = as;
+	vrp->data.prefix.v6 = pfx->addr;
+	vrp->data.prefix_length = pfx->len;
+	vrp->data.max_prefix_length = maxlen;
+	vrp->data.addr_fam = AF_INET6;
+	STAILQ_INSERT_TAIL(vrps, vrp, lh);
+}
+
+void
+vrps_commit(struct vp_table *table, struct vrp_list *vrps)
+{
+	struct hashable_vrp *vrp;
+
+	if (pr_trc_enabled())
+		STAILQ_FOREACH(vrp, vrps, lh)
+			trc_vrp(&vrp->data);
+
+	mutex_lock(&table->lock);
+
+	while ((vrp = STAILQ_FIRST(vrps)) != NULL) {
+		STAILQ_REMOVE_HEAD(vrps, lh);
+		vpt_add_vrp(table, vrp);
+	}
+
+	mutex_unlock(&table->lock);
+}
+
+void
+vrps_clear(struct vrp_list *vrps)
+{
+	struct hashable_vrp *vrp;
+
+	while ((vrp = STAILQ_FIRST(vrps)) != NULL) {
+		STAILQ_REMOVE_HEAD(vrps, lh);
+		free(vrp);
+	}
 }
 
 unsigned int
@@ -662,51 +697,6 @@ vpt_rm_rk(struct vp_table *table,
 	}
 }
 
-static void
-trc_vrp(struct vrp *vrp)
-{
-	char buf[INET6_ADDRSTRLEN];
-	pr_trc("Adding VRP: %s/%u-%u => %u",
-	    inet_ntop(vrp->addr_fam, &vrp->prefix, buf, INET6_ADDRSTRLEN),
-	    vrp->prefix_length, vrp->max_prefix_length, vrp->asn);
-}
-
-int
-rtrhandler_handle_vrp4(struct vp_table *table, uint32_t asn,
-    struct ipv4_prefix const *prefix4, uint8_t max_length)
-{
-	struct hashable_vrp *vrp = pzalloc(sizeof(struct hashable_vrp));
-
-	vrp->data.asn = asn;
-	vrp->data.prefix.v4 = prefix4->addr;
-	vrp->data.prefix_length = prefix4->len;
-	vrp->data.max_prefix_length = max_length;
-	vrp->data.addr_fam = AF_INET;
-
-	if (pr_trc_enabled())
-		trc_vrp(&vrp->data);
-
-	return add_vrp(table, vrp);
-}
-
-int
-rtrhandler_handle_vrp6(struct vp_table *table, uint32_t asn,
-    struct ipv6_prefix const *prefix6, uint8_t max_length)
-{
-	struct hashable_vrp *vrp = pzalloc(sizeof(struct hashable_vrp));
-
-	vrp->data.asn = asn;
-	vrp->data.prefix.v6 = prefix6->addr;
-	vrp->data.prefix_length = prefix6->len;
-	vrp->data.max_prefix_length = max_length;
-	vrp->data.addr_fam = AF_INET6;
-
-	if (pr_trc_enabled())
-		trc_vrp(&vrp->data);
-
-	return add_vrp(table, vrp);
-}
-
 int
 rtrhandler_handle_rk(struct vp_table *table, unsigned char const *ski,
     uint32_t as, unsigned char const *spk)
@@ -721,24 +711,6 @@ rtrhandler_handle_rk(struct vp_table *table, unsigned char const *ski,
 	error = add_router_key(table, key);
 	if (error)
 		free(key);
-
-	return error;
-}
-
-int
-rtrhandler_handle_aspa(struct vp_table *table, struct aspa *v)
-{
-	struct hashable_aspa *aspa;
-	int error;
-
-	aspa = pzalloc(sizeof(struct hashable_aspa));
-	aspa->v = v;
-
-	error = add_aspa(table, aspa);
-	if (error)
-		free(aspa);
-	else
-		aspa_refget(v);
 
 	return error;
 }
