@@ -52,8 +52,8 @@ vpt_destroy(struct vp_table *table)
 	if (table == NULL)
 		return;
 
-	HASH_ITER(hh, table->vrps, vrp, tmpv) {
-		HASH_DEL(table->vrps, vrp);
+	HASH_ITER(h.ht, table->vrps, vrp, tmpv) {
+		HASH_DELETE(h.ht, table->vrps, vrp);
 		free(vrp);
 	}
 
@@ -81,7 +81,10 @@ vpt_add_vrp(struct vp_table *table, struct vrp_node *new)
 {
 	struct vrp_node *old;
 
-	HASH_REPLACE(hh, table->vrps, data, sizeof(new->data), new, old);
+	/* The list hook might've polluted the table hook */
+	memset(&new->h.ht, 0, sizeof(new->h.ht));
+
+	HASH_REPLACE(h.ht, table->vrps, data, sizeof(new->data), new, old);
 	if (old == NULL) {
 		switch (new->data.addr_fam) {
 		case AF_INET:	table->total_vrps_v4++; break;
@@ -221,8 +224,8 @@ vpt_join(struct vp_table *dst, struct vp_table *src)
 	struct vap_node *vap, *tmpa;
 	int error;
 
-	HASH_ITER(hh, src->vrps, vrp, tmpv) {
-		HASH_DEL(src->vrps, vrp);
+	HASH_ITER(h.ht, src->vrps, vrp, tmpv) {
+		HASH_DELETE(h.ht, src->vrps, vrp);
 		vpt_add_vrp(dst, vrp);
 	}
 
@@ -317,7 +320,7 @@ cmp_vap(struct vap_node *a, struct vap_node *b)
 void
 vpt_sort(struct vp_table *table)
 {
-	HASH_SORT(table->vrps, cmp_vrp);
+	HASH_SRT(h.ht, table->vrps, cmp_vrp);
 	HASH_SORT(table->router_keys, cmp_rk);
 	HASH_SORT(table->vaps, cmp_vap);
 }
@@ -374,7 +377,7 @@ cache_vrps(struct vp_table *table, serial_t serial)
 	if (err)
 		goto end;
 
-	HASH_ITER(hh, table->vrps, hvrp, tmpv) {
+	HASH_ITER(h.ht, table->vrps, hvrp, tmpv) {
 		vrp = &hvrp->data;
 
 		switch (vrp->addr_fam) {
@@ -522,7 +525,7 @@ vpt_foreach_vrp(struct vp_table const *table, vrp_foreach_cb cb, void *arg)
 	struct vrp_node *node, *tmp;
 	int error;
 
-	HASH_ITER(hh, table->vrps, node, tmp) {
+	HASH_ITER(h.ht, table->vrps, node, tmp) {
 		error = cb(&node->data, arg);
 		if (error)
 			return error;
@@ -582,7 +585,7 @@ vrps_queue_v4(struct vrp_list *vrps, uint32_t as, struct ipv4_prefix *pfx,
 	vrp->data.prefix_length = pfx->len;
 	vrp->data.max_prefix_length = maxlen;
 	vrp->data.addr_fam = AF_INET;
-	STAILQ_INSERT_TAIL(vrps, vrp, lh);
+	STAILQ_INSERT_TAIL(vrps, vrp, h.ls);
 }
 
 void
@@ -597,7 +600,7 @@ vrps_queue_v6(struct vrp_list *vrps, uint32_t as, struct ipv6_prefix *pfx,
 	vrp->data.prefix_length = pfx->len;
 	vrp->data.max_prefix_length = maxlen;
 	vrp->data.addr_fam = AF_INET6;
-	STAILQ_INSERT_TAIL(vrps, vrp, lh);
+	STAILQ_INSERT_TAIL(vrps, vrp, h.ls);
 }
 
 void
@@ -606,13 +609,13 @@ vrps_commit(struct vp_table *table, struct vrp_list *vrps)
 	struct vrp_node *vrp;
 
 	if (pr_trc_enabled())
-		STAILQ_FOREACH(vrp, vrps, lh)
+		STAILQ_FOREACH(vrp, vrps, h.ls)
 			trc_vrp(&vrp->data);
 
 	mutex_lock(&table->lock);
 
 	while ((vrp = STAILQ_FIRST(vrps)) != NULL) {
-		STAILQ_REMOVE_HEAD(vrps, lh);
+		STAILQ_REMOVE_HEAD(vrps, h.ls);
 		vpt_add_vrp(table, vrp);
 	}
 
@@ -625,7 +628,7 @@ vrps_clear(struct vrp_list *vrps)
 	struct vrp_node *vrp;
 
 	while ((vrp = STAILQ_FIRST(vrps)) != NULL) {
-		STAILQ_REMOVE_HEAD(vrps, lh);
+		STAILQ_REMOVE_HEAD(vrps, h.ls);
 		free(vrp);
 	}
 }
@@ -633,7 +636,7 @@ vrps_clear(struct vrp_list *vrps)
 unsigned int
 vpt_vrp_count(struct vp_table *table)
 {
-	return table ? HASH_COUNT(table->vrps) : 0;
+	return table ? HASH_CNT(h.ht, table->vrps) : 0;
 }
 
 unsigned int
@@ -677,9 +680,9 @@ vpt_rm_vrp(struct vp_table *table, struct vrp const *del)
 {
 	struct vrp_node *ptr;
 
-	HASH_FIND(hh, table->vrps, del, sizeof(*del), ptr);
+	HASH_FIND(h.ht, table->vrps, del, sizeof(*del), ptr);
 	if (ptr != NULL) {
-		HASH_DELETE(hh, table->vrps, ptr);
+		HASH_DELETE(h.ht, table->vrps, ptr);
 		free(ptr);
 	}
 }

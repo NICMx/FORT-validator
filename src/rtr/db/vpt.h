@@ -13,9 +13,10 @@ struct vp_table;
 
 struct vrp_node {
 	struct vrp data;
-	// XXX union
-	STAILQ_ENTRY(vrp_node) lh;
-	UT_hash_handle hh;
+	union {
+		STAILQ_ENTRY(vrp_node) ls;
+		UT_hash_handle ht;
+	} h; /* hook */
 };
 
 struct rk_node {
