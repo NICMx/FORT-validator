@@ -73,21 +73,21 @@ parse_customer(ASId_t *asid, struct resources *parent, uint32_t *result)
 }
 
 static int
-parse_providers(ProviderASSet_t *set, struct aspa *aspa)
+parse_providers(ProviderASSet_t *set, struct vap *vap)
 {
 	uint32_t *providers;
 	int i;
 	int error;
 
-	aspa->providers.asids = NULL;
-	aspa->providers.count = 0;
+	vap->providers.asids = NULL;
+	vap->providers.count = 0;
 
 	if (set == NULL)
 		return pr_err("Providers set is NULL.");
 
 	if (set->list.count > fortcfg.aspa.max_providers)
 		return pr_err("customerASID %u has too many providers: %d > %u",
-		    aspa->customer, set->list.count, fortcfg.aspa.max_providers);
+		    vap->customer, set->list.count, fortcfg.aspa.max_providers);
 
 	providers = pcalloc(set->list.count, sizeof(uint32_t));
 	for (i = 0; i < set->list.count; i++) {
@@ -95,9 +95,9 @@ parse_providers(ProviderASSet_t *set, struct aspa *aspa)
 		if (error)
 			goto cancel;
 
-		if (providers[i] == aspa->customer) {
+		if (providers[i] == vap->customer) {
 			error = pr_err("The Providers list contains the customer's ASID (%u).",
-			    aspa->customer);
+			    vap->customer);
 			goto cancel;
 		}
 		if (providers[i] == 0 && set->list.count != 1) {
@@ -116,8 +116,8 @@ parse_providers(ProviderASSet_t *set, struct aspa *aspa)
 		}
 	}
 
-	aspa->providers.asids = providers;
-	aspa->providers.count = set->list.count;
+	vap->providers.asids = providers;
+	vap->providers.count = set->list.count;
 	return 0;
 
 cancel:	free(providers);
@@ -125,30 +125,30 @@ cancel:	free(providers);
 }
 
 static int
-collect_aspa(struct validation_thread *vt, struct ASProviderAttestation *asn1,
+collect_aspa(struct validation_thread *vt, struct ASProviderAttestation *aspa,
     struct resources *parent)
 {
-	struct aspa *aspa;
+	struct vap *vap;
 	int error;
 
-	error = validate_version(asn1->version);
+	error = validate_version(aspa->version);
 	if (error)
 		return error;
 
-	aspa = pzalloc(sizeof(struct aspa));
-	aspa->refs = 1;
+	vap = pzalloc(sizeof(struct vap));
+	vap->refs = 1;
 
-	error = parse_customer(&asn1->customerASID, parent, &aspa->customer);
+	error = parse_customer(&aspa->customerASID, parent, &vap->customer);
 	if (error)
 		goto fail;
-	error = parse_providers(&asn1->providers, aspa);
+	error = parse_providers(&aspa->providers, vap);
 	if (error)
 		goto fail;
 
-	vpt_add_vap(vt->tbl, aspa);
+	vpt_add_vap(vt->tbl, vap);
 	return 0;
 
-fail:	aspa_refput(aspa);
+fail:	vap_refput(vap);
 	return error;
 }
 

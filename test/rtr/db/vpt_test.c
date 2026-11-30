@@ -181,10 +181,10 @@ START_TEST(test_basic_vrp)
 }
 END_TEST
 
-static struct aspa *
-create_aspa(uint32_t customer, ...)
+static struct vap *
+create_vap(uint32_t customer, ...)
 {
-	struct aspa *aspa;
+	struct vap *vap;
 	va_list ap;
 	int provider;
 	array_index n;
@@ -195,29 +195,29 @@ create_aspa(uint32_t customer, ...)
 		n++;
 	va_end(ap);
 
-	aspa = pmalloc(sizeof(struct aspa));
-	aspa->customer = customer;
-	aspa->providers.asids = pcalloc(n, sizeof(uint32_t));
-	aspa->providers.count = n;
-	aspa->refs = 0;
+	vap = pmalloc(sizeof(struct vap));
+	vap->customer = customer;
+	vap->providers.asids = pcalloc(n, sizeof(uint32_t));
+	vap->providers.count = n;
+	vap->refs = 0;
 
 	n = 0;
 	va_start(ap, customer);
 	while ((provider = va_arg(ap, int)) != -1)
-		aspa->providers.asids[n++] = provider;
+		vap->providers.asids[n++] = provider;
 	va_end(ap);
 
-	return aspa;
+	return vap;
 }
 
 static bool
-ck_provider(struct aspa const *aspa, uint32_t customer, ...)
+ck_provider(struct vap const *vap, uint32_t customer, ...)
 {
 	va_list ap;
 	int provider;
 	array_index n;
 
-	if (aspa->customer != customer)
+	if (vap->customer != customer)
 		return false;
 
 	n = 0;
@@ -226,13 +226,13 @@ ck_provider(struct aspa const *aspa, uint32_t customer, ...)
 		n++;
 	va_end(ap);
 
-	if (aspa->providers.count != n)
+	if (vap->providers.count != n)
 		return false;
 
 	n = 0;
 	va_start(ap, customer);
 	while ((provider = va_arg(ap, int)) != -1)
-		if (aspa->providers.asids[n++] != provider)
+		if (vap->providers.asids[n++] != provider)
 			return false;
 	va_end(ap);
 
@@ -240,7 +240,7 @@ ck_provider(struct aspa const *aspa, uint32_t customer, ...)
 }
 
 static int
-foreach_aspa_cb(struct aspa const *v, void *arg)
+foreach_vap_cb(struct vap const *v, void *arg)
 {
 	if (ck_provider(v, 1, 100, 200, 300, -1))
 		return update_found(0);
@@ -264,24 +264,24 @@ START_TEST(test_basic_aspa)
 	ck_assert_ptr_ne(NULL, table);
 
 	/* Duplicates should be transparently not re-added. */
-	vpt_add_vap(table, create_aspa(1, 100, 200, 300, -1));
-	vpt_add_vap(table, create_aspa(1, 100, 200, 300, -1));
+	vpt_add_vap(table, create_vap(1, 100, 200, 300, -1));
+	vpt_add_vap(table, create_vap(1, 100, 200, 300, -1));
 
 	/* Change the customer slightly */
-	vpt_add_vap(table, create_aspa(2, 100, 200, 300, -1));
-	vpt_add_vap(table, create_aspa(2, 100, 200, 300, -1));
+	vpt_add_vap(table, create_vap(2, 100, 200, 300, -1));
+	vpt_add_vap(table, create_vap(2, 100, 200, 300, -1));
 
 	/* Provider merges */
-	vpt_add_vap(table, create_aspa(3, 500, 600, 700, -1));
-	vpt_add_vap(table, create_aspa(3, 800, 900, -1));
+	vpt_add_vap(table, create_vap(3, 500, 600, 700, -1));
+	vpt_add_vap(table, create_vap(3, 800, 900, -1));
 
-	vpt_add_vap(table, create_aspa(4, 500, 600, 700, -1));
-	vpt_add_vap(table, create_aspa(4, 600, 800, -1));
+	vpt_add_vap(table, create_vap(4, 500, 600, 700, -1));
+	vpt_add_vap(table, create_vap(4, 600, 800, -1));
 
 	/* Check table contents */
 	memset(vrps_found, 0, sizeof(vrps_found));
 	total_found = 0;
-	ck_assert_int_eq(0, vpt_foreach_aspa(table, foreach_aspa_cb, NULL));
+	ck_assert_int_eq(0, vpt_foreach_vap(table, foreach_vap_cb, NULL));
 	ck_assert_int_eq(TOTAL_ASPAS, total_found);
 	for (i = 0; i < TOTAL_ASPAS; i++)
 		ck_assert_int_eq(true, vrps_found[i]);
@@ -367,7 +367,8 @@ START_TEST(test_aspa_merge)
 }
 END_TEST
 
-static Suite *create_suite(void)
+static Suite *
+create_suite(void)
 {
 	Suite *suite;
 	TCase *core;
@@ -382,9 +383,9 @@ static Suite *create_suite(void)
 	return suite;
 }
 
-int main(void)
+int
+main(void)
 {
-	Suite *suite;
 	SRunner *runner;
 	int tests_failed;
 
@@ -392,9 +393,7 @@ int main(void)
 	fortcfg.cache = "tmp/dbt";
 	fortcfg.aspa.max_providers = 10;
 
-	suite = create_suite();
-
-	runner = srunner_create(suite);
+	runner = srunner_create(create_suite());
 	srunner_run_all(runner, CK_NORMAL);
 	tests_failed = srunner_ntests_failed(runner);
 	srunner_free(runner);

@@ -186,7 +186,7 @@ validation_cycle(struct rtr_metadata *rtr)
 	finish = time(NULL);
 
 	pr_inf("Validation cycle ended. VRPs %u RKs %u ASPAs %u Runtime %.0lf",
-	    vpt_vrp_count(vpt), vpt_rk_count(vpt), vpt_aspa_count(vpt),
+	    vpt_vrp_count(vpt), vpt_rk_count(vpt), vpt_vap_count(vpt),
 	    get_runtime(start, finish));
 
 	if (rtr) {

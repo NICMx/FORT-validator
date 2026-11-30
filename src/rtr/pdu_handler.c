@@ -146,7 +146,7 @@ end:	free(providers->asids);
 static int
 send_aspa_announce(int fd, uint8_t ver, unsigned char const *hdr, FILE *file)
 {
-	struct aspa aspa = { 0 };
+	struct vap aspa = { 0 };
 	int error;
 
 	aspa.customer = read_u32(hdr);
@@ -486,7 +486,7 @@ send_aspa_delta(int fd, uint8_t ver, serial_t oserial, serial_t nserial,
 	struct aspa_providers oprovs;
 	struct aspa_providers nprovs;
 	int cmp;
-	struct aspa aspa;
+	struct vap aspa;
 	int error;
 
 	error = rtr_open_file(oserial, "aspa", "r", &ofile);

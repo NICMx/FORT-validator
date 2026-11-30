@@ -21,16 +21,20 @@ struct aspa_providers {
 #define AP_IS_AS0(p) ((p)->count == 1 && (p)->asids[0] == 0)
 };
 
-struct aspa {
+/*
+ * "Validated ASPA Payload."
+ * It's the ASPA counterpart of a ROA's VRP.
+ */
+struct vap {
 	uint32_t customer;
 	struct aspa_providers providers;
 
 	int refs;
 };
 
-void aspa_refget(struct aspa *);
-void aspa_refput(struct aspa *);
-int aspa_print(struct aspa const *, void *);
+void vap_refget(struct vap *);
+void vap_refput(struct vap *);
+int vap_print(struct vap const *, void *);
 
 bool providers_equal(struct aspa_providers *, struct aspa_providers *);
 

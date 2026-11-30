@@ -72,18 +72,18 @@ add_rk(struct vp_table *tbl, uint32_t as)
 static void
 _add_aspa(struct vp_table *tbl, uint32_t customer)
 {
-	struct aspa *aspa;
+	struct vap *vap;
 
-	aspa = pmalloc(sizeof(struct aspa));
-	aspa->customer = customer;
-	aspa->providers.asids = pcalloc(3, sizeof(uint32_t));
-	aspa->providers.asids[0] = 100;
-	aspa->providers.asids[1] = 200;
-	aspa->providers.asids[2] = 300;
-	aspa->providers.count = 3;
-	aspa->refs = 1;
+	vap = pmalloc(sizeof(struct vap));
+	vap->customer = customer;
+	vap->providers.asids = pcalloc(3, sizeof(uint32_t));
+	vap->providers.asids[0] = 100;
+	vap->providers.asids[1] = 200;
+	vap->providers.asids[2] = 300;
+	vap->providers.count = 3;
+	vap->refs = 1;
 
-	vpt_add_vap(tbl, aspa);
+	vpt_add_vap(tbl, vap);
 }
 
 static void
@@ -197,7 +197,7 @@ send_router_key_pdu(int fd, uint8_t ver, struct router_key const *rk,
 }
 
 int
-send_aspa_announce_pdu(int fd, uint8_t ver, struct aspa const *aspa)
+send_aspa_announce_pdu(int fd, uint8_t ver, struct vap const *aspa)
 {
 	return send_pdu(PDU_TYPE_ASPA, aspa->customer, FLAG_ANNOUNCEMENT);
 }

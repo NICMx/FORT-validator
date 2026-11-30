@@ -68,9 +68,9 @@ slurm_pfx_filters_apply(struct vrp const *vrp, void *arg)
 static int
 slurm_pfx_assertions_add(struct slurm_prefix *prefix, void *arg)
 {
-	struct hashable_vrp *node;
+	struct vrp_node *node;
 
-	node = pzalloc(sizeof(struct hashable_vrp));
+	node = pzalloc(sizeof(struct vrp_node));
 	node->data = prefix->vrp;
 	if ((prefix->data_flag & SLURM_PFX_FLAG_MAX_LENGTH) == 0)
 		node->data.max_prefix_length = node->data.prefix_length;

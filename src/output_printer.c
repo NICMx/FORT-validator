@@ -141,7 +141,7 @@ print_router_key_json(struct router_key const *key, void *arg)
 }
 
 static int
-print_aspa_json(struct aspa const *aspa, void *arg)
+print_aspa_json(struct vap const *aspa, void *arg)
 {
 	JSON_OUT *json_out = arg;
 	FILE *out;
@@ -275,7 +275,7 @@ print_aspas(struct vp_table const *db, char *filename)
 	json_out.first = true;
 
 	fprintf(out, "{ \"aspa\" : {\n");
-	error = vpt_foreach_aspa(db, print_aspa_json, &json_out);
+	error = vpt_foreach_vap(db, print_aspa_json, &json_out);
 	fprintf(out, "\n}}\n");
 
 	if (error)
