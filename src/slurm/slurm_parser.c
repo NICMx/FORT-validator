@@ -92,29 +92,21 @@ set_comment(json_t *object, uint8_t *flag, size_t *members_loaded)
 }
 
 static int
-set_prefix(json_t *object, bool is_assertion, struct slurm_prefix *result,
-    size_t *members_loaded)
+str2pfx(char const *str, struct vrp *vrp)
 {
 	struct ipv4_prefix prefixv4;
 	struct ipv6_prefix prefixv6;
-	char const *str_prefix;
 	char *clone, *token;
 	bool isv4;
 	int error;
 
-	/* First part: Prefix in string format */
-	error = json_get_str(object, PREFIX, &str_prefix);
-	if (error < 0)
-		return error;
-	if (str_prefix == NULL) {
-		return is_assertion
-		    ? pr_err("SLURM assertion prefix is required")
-		    : 0; /* Optional for filters */
-	}
-
-	clone = pstrdup(str_prefix);
+	clone = pstrdup(str);
 
 	token = strtok(clone, "/");
+	if (token == NULL) {
+		free(clone);
+		return pr_err("Invalid SLURM prefix '%s'.", str);
+	}
 	isv4 = strchr(token, ':') == NULL;
 	if (isv4)
 		error = prefix4_parse(token, &prefixv4);
@@ -139,17 +131,41 @@ set_prefix(json_t *object, bool is_assertion, struct slurm_prefix *result,
 		error = ipv4_prefix_validate(&prefixv4);
 		if (error)
 			return error;
-		result->vrp.addr_fam = AF_INET;
-		result->vrp.prefix.v4 = prefixv4.addr;
-		result->vrp.prefix_length = prefixv4.len;
+		vrp->addr_fam = AF_INET;
+		vrp->prefix.v4 = prefixv4.addr;
+		vrp->prefix_length = prefixv4.len;
 	} else {
 		error = ipv6_prefix_validate(&prefixv6);
 		if (error)
 			return error;
-		result->vrp.addr_fam = AF_INET6;
-		result->vrp.prefix.v6 = prefixv6.addr;
-		result->vrp.prefix_length = prefixv6.len;
+		vrp->addr_fam = AF_INET6;
+		vrp->prefix.v6 = prefixv6.addr;
+		vrp->prefix_length = prefixv6.len;
 	}
+
+	return 0;
+}
+
+static int
+set_prefix(json_t *object, bool is_assertion, struct slurm_prefix *result,
+    size_t *members_loaded)
+{
+	char const *str_prefix;
+	int error;
+
+	error = json_get_str(object, PREFIX, &str_prefix);
+	if (error < 0)
+		return error;
+	if (str_prefix == NULL) {
+		return is_assertion
+		    ? pr_err("SLURM assertion prefix is required")
+		    : 0; /* Optional for filters */
+	}
+
+	error = str2pfx(str_prefix, &result->vrp);
+	if (error)
+		return error;
+
 	result->data_flag |= SLURM_PFX_FLAG_PREFIX;
 	(*members_loaded)++;
 	return 0;

@@ -100,6 +100,10 @@ check_PROGRAMS +=		serial.test
 serial_test_SOURCES =		types/serial_test.c
 serial_test_LDADD =		${CHECK_LIBS}
 
+check_PROGRAMS +=		slurm_parser.test
+slurm_parser_test_SOURCES =	slurm/slurm_parser_test.c
+slurm_parser_test_LDADD =	${CHECK_LIBS}
+
 check_PROGRAMS +=		task.test
 task_test_SOURCES =		task_test.c
 task_test_LDADD =		${CHECK_LIBS}
