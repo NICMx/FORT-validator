@@ -96,13 +96,13 @@ str2pfx(char const *str, struct vrp *vrp)
 {
 	struct ipv4_prefix prefixv4;
 	struct ipv6_prefix prefixv6;
-	char *clone, *token;
+	char *clone, *token, *scratchpad;
 	bool isv4;
 	int error;
 
 	clone = pstrdup(str);
 
-	token = strtok(clone, "/");
+	token = strtok_r(clone, "/", &scratchpad);
 	if (token == NULL) {
 		free(clone);
 		return pr_err("Invalid SLURM prefix '%s'.", str);
@@ -119,7 +119,7 @@ str2pfx(char const *str, struct vrp *vrp)
 	}
 
 	/* Second part: Prefix length in numeric format */
-	token = strtok(NULL, "/");
+	token = strtok_r(NULL, "/", &scratchpad);
 	error = prefix_length_parse(token,
 	    (isv4 ? &prefixv4.len : &prefixv6.len),
 	    (isv4 ? 32 : 128));
