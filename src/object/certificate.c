@@ -1109,7 +1109,7 @@ handle_ip_extension(struct rpki_certificate *cert,
 
 	string = X509_EXTENSION_get_data(ext);
 	error = asn1_decode(ASN1_STRING_get0_data(string),
-	    ASN1_STRING_length(string), &asn_DEF_IPAddrBlocks,
+	    ASN1STR_LEN(string), &asn_DEF_IPAddrBlocks,
 	    (void **) &blocks, true);
 	if (error)
 		return error;
@@ -1162,7 +1162,7 @@ handle_asn_extension(
 
 	string = X509_EXTENSION_get_data(ext);
 	error = asn1_decode(ASN1_STRING_get0_data(string),
-	    ASN1_STRING_length(string), &asn_DEF_ASIdentifiers,
+	    ASN1STR_LEN(string), &asn_DEF_ASIdentifiers,
 	    (void **) &ids, true);
 	if (error)
 		return error;
@@ -1416,7 +1416,7 @@ handle_ski_ee(void *ext, void *arg)
 	ASN1_OCTET_STRING *ski = ext;
 	struct ski_arguments *args = arg;
 	unsigned char const *ski_data;
-	int ski_len;
+	ASN1STR_LEN_DATA_TYPE ski_len;
 	OCTET_STRING_t const *sid;
 	int error;
 
@@ -1427,7 +1427,7 @@ handle_ski_ee(void *ext, void *arg)
 	/* rfc6488#section-2.1.6.2 */
 	/* rfc6488#section-3.1.c 2/2 */
 	ski_data = ASN1_STRING_get0_data(ski);
-	ski_len = ASN1_STRING_length(ski);
+	ski_len = ASN1STR_LEN(ski);
 	sid = args->sid;
 	if (ski_len != sid->size || memcmp(ski_data, sid->buf, sid->size) != 0) {
 		return pr_err("The EE certificate's subjectKeyIdentifier does not equal the Signed Object's sid.");
@@ -1480,7 +1480,7 @@ handle_ku(ASN1_BIT_STRING *ku, unsigned char byte1)
 
 #if OPENSSL_VERSION_MAJOR >= 4
 	if (ASN1_BIT_STRING_get_length(ku, &ku_len, &ku_unused_bits) != 1)
-		return pr_val_err("Cannot read Key Usage string.");
+		return pr_err("Cannot read Key Usage string.");
 #else
 	ku_len = ku->length;
 #endif

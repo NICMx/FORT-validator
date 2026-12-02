@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "alloc.h"
+#include "libcrypto_util.h"
 #include "log.h"
 #include "types/array.h"
 
@@ -59,11 +60,11 @@ int
 ia5s2string(ASN1_IA5STRING *ia5, char **result)
 {
 	unsigned char const *data;
-	size_t len;
+	ASN1STR_LEN_DATA_TYPE len;
 	array_index i;
 
 	data = ASN1_STRING_get0_data(ia5);
-	len = ASN1_STRING_length(ia5);
+	len = ASN1STR_LEN(ia5);
 	for (i = 0; i < len; i++) {
 		if (data[i] > 0x7Fu) {
 			pr_err("Invalid IA5String character: 0x%02x", data[i]);
@@ -75,8 +76,8 @@ ia5s2string(ASN1_IA5STRING *ia5, char **result)
 		 * of the IA5String range.
 		 */
 		if (data[i] == 0) {
-			pr_err("Null character found in IA5String index %zu. (Length: %zu)",
-			    i, len);
+			pr_err("Null character found in IA5String index %zu. "
+			    "(Length: %" ASN1STR_LEN_FORMATTER ")", i, len);
 			return EINVAL;
 		}
 	}

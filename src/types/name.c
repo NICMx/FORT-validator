@@ -5,6 +5,7 @@
 #include <openssl/objects.h>
 #include <syslog.h>
 
+#include "libcrypto_util.h"
 #include "log.h"
 #include "types/fnstack.h"
 
@@ -25,7 +26,7 @@ name2string(X509_NAME_ENTRY const *name, char **_result)
 {
 	const ASN1_STRING *data;
 	unsigned char const *str;
-	int len;
+	ASN1STR_LEN_DATA_TYPE len;
 	char *result;
 
 	data = X509_NAME_ENTRY_get_data(name);
@@ -33,7 +34,7 @@ name2string(X509_NAME_ENTRY const *name, char **_result)
 		return pr_crypto_err("X509_NAME_ENTRY_get_data() returned NULL");
 
 	str = ASN1_STRING_get0_data(data);
-	len = ASN1_STRING_length(data);
+	len = ASN1STR_LEN(data);
 
 	result = pmalloc(len + 1);
 	memcpy(result, str, len);

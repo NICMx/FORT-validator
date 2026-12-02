@@ -93,7 +93,7 @@ asn1str2json(ASN1_STRING const *str)
 {
 	BIO *bio;
 	unsigned char const *str_data;
-	int str_len;
+	ASN1STR_LEN_DATA_TYPE str_len;
 	int i;
 
 	if (str == NULL)
@@ -104,7 +104,7 @@ asn1str2json(ASN1_STRING const *str)
 		return NULL;
 
 	str_data = ASN1_STRING_get0_data(str);
-	str_len = ASN1_STRING_length(str);
+	str_len = ASN1STR_LEN(str);
 
 	for (i = 0; i < str_len; i++) {
 		if (BIO_printf(bio, "%02x", str_data[i]) <= 0) {
@@ -168,7 +168,7 @@ name2json(X509_NAME const *name)
 			goto fail;
 
 		child = json_strn_new((char *)ASN1_STRING_get0_data(data),
-		    ASN1_STRING_length(data));
+		    ASN1STR_LEN(data));
 		if (json_object_add(typeval, "value", child))
 			goto fail;
 	}
@@ -185,14 +185,14 @@ gn2json(GENERAL_NAME *gn)
 	ASN1_IA5STRING *str;
 	int type;
 	unsigned char const *data;
-	int len;
+	ASN1STR_LEN_DATA_TYPE len;
 
 	if (gn == NULL)
 		return json_null();
 
 	str = GENERAL_NAME_get0_value(gn, &type);
 	data = ASN1_STRING_get0_data(str);
-	len = ASN1_STRING_length(str);
+	len = ASN1STR_LEN(str);
 
 	return (type == GEN_URI)
 	    ? json_strn_new((char const *)data, len)

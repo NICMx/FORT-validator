@@ -123,11 +123,11 @@ static json_t *
 ku2json(void const *ext)
 {
 	ASN1_BIT_STRING const *ku = ext;
-	int ku_len;
+	ASN1STR_LEN_DATA_TYPE ku_len;
 	json_t *parent;
 	json_t *child;
 
-	ku_len = ASN1_STRING_length(ku);
+	ku_len = ASN1STR_LEN(ku);
 	if (ku_len != 1 && ku_len != 2)
 		return NULL;
 
@@ -464,7 +464,7 @@ p2json(ASN1_BIT_STRING const *ap, int af)
 		return json_null();
 
 	/* ASN1_BIT_STRING_get_length() thinks length zero is an error... */
-	if (ASN1_STRING_length(ap) == 0) {
+	if (ASN1STR_LEN(ap) == 0) {
 		str[0] = 0;
 		length = 0;
 		goto end;
@@ -557,7 +557,7 @@ iaf2json(IPAddressFamily const *iaf)
 	json_t *parent;
 	json_t *child;
 	unsigned char const *af_data;
-	int af_len;
+	ASN1STR_LEN_DATA_TYPE af_len;
 	char const *family;
 	int afid;
 
@@ -569,7 +569,7 @@ iaf2json(IPAddressFamily const *iaf)
 		return NULL;
 
 	af_data = ASN1_STRING_get0_data(iaf->addressFamily);
-	af_len = ASN1_STRING_length(iaf->addressFamily);
+	af_len = ASN1STR_LEN(iaf->addressFamily);
 
 	if (af_len != 2)
 		goto fail;
@@ -862,7 +862,7 @@ ext_metadatas(void)
 static char *
 ext_oid(X509_EXTENSION *ext, char *buf)
 {
-	ASN1_OBJECT *oid = X509_EXTENSION_get_object(ext);
+	ASN1_OBJECT const *oid = X509_EXTENSION_get_object(ext);
 	return (OBJ_obj2txt(buf, OID_STR_MAXLEN, oid, 1) > 0) ? buf : NULL;
 }
 
@@ -967,7 +967,7 @@ validate_public_key_hash(X509 *cert, ASN1_OCTET_STRING *hash, char const *hash_n
 	const unsigned char *spk;
 	int spk_len;
 	unsigned char const *hash_data;
-	int hash_len;
+	ASN1STR_LEN_DATA_TYPE hash_len;
 	int ok;
 	int error;
 
@@ -1012,11 +1012,11 @@ validate_public_key_hash(X509 *cert, ASN1_OCTET_STRING *hash, char const *hash_n
 		return pr_crypto_err("X509_PUBKEY_get0_param() returned %d", ok);
 
 	hash_data = ASN1_STRING_get0_data(hash);
-	hash_len = ASN1_STRING_length(hash);
+	hash_len = ASN1STR_LEN(hash);
 
 	/* Hash the SPK, compare SPK hash with the SKI */
 	if (hash_len < 0 || SIZE_MAX < hash_len) {
-		return pr_err("%s length (%d) is out of bounds. (0-%zu)",
+		return pr_err("%s length (%" ASN1STR_LEN_FORMATTER ") is out of bounds. (0-%zu)",
 		    ext_ski()->name, hash_len, SIZE_MAX);
 	}
 	/* FIXME the max limit needs to be a lot less than SIZE_MAX. */

@@ -14,6 +14,16 @@
 #define OPENSSL4_CONST
 #endif
 
+#if OPENSSL_VERSION_NUMBER >= 0x40100000L
+#define ASN1STR_LEN ASN1_STRING_get_length
+#define ASN1STR_LEN_DATA_TYPE size_t
+#define ASN1STR_LEN_FORMATTER "zu"
+#else
+#define ASN1STR_LEN ASN1_STRING_length
+#define ASN1STR_LEN_DATA_TYPE int
+#define ASN1STR_LEN_FORMATTER "d"
+#endif
+
 char *asn1time2str(ASN1_TIME const *);
 
 json_t *oid2json(ASN1_OBJECT const *);
