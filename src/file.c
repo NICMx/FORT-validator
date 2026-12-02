@@ -493,8 +493,11 @@ file_type(struct dirent *file, char const *filepath)
 	if (file->d_type != DT_UNKNOWN)
 		return file->d_type;
 
-	if (lstat(filepath, &st) < 0)
-		return DT_UNKNOWN; // FIXME maybe warning?
+	if (lstat(filepath, &st) < 0) {
+		pr_wrn("Directory entry '%s' cannot be lstat'd: %s",
+		    filepath, strerror(errno));
+		return DT_UNKNOWN;
+	}
 	if (S_ISREG(st.st_mode))
 		return DT_REG;
 	if (S_ISDIR(st.st_mode))
