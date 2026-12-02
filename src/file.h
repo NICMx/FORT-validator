@@ -17,7 +17,7 @@
 /*
  * The entire contents of the file, loaded into a buffer.
  *
- * Instances of this struct are expected to live on the stack.
+ * Instances of this struct are expected to live in the stack.
  */
 struct file_contents {
 	unsigned char *buf;

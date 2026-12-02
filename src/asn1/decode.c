@@ -1,6 +1,10 @@
 #include "asn1/decode.h"
 
+#include <errno.h>
+
+#include "alloc.h"
 #include "asn1/asn1c/ber_decoder.h"
+#include "file.h"
 #include "log.h"
 
 /* Decoded BER data */
@@ -17,6 +21,7 @@ validate(asn_TYPE_descriptor_t const *descriptor, void *result, bool log)
 	size_t errlen;
 
 	/* The lib's inbuilt validations. (Probably not much.) */
+	/* TODO (fine) Find out what this is and either exploit or remove it */
 	errlen = sizeof(errmsg);
 	if (asn_check_constraints(descriptor, result, errmsg, &errlen) < 0) {
 		if (log)
@@ -74,14 +79,83 @@ asn1_decode_octet_string(OCTET_STRING_t *string,
 	    : pr_err("Octet String '%s' is NULL.", descriptor->name);
 }
 
-/*
- * TODO (next iteration) There's no need to load the entire file into memory.
- * ber_decode() can take an incomplete buffer, in which case it returns
- * RC_WMORE.
- */
 int
-asn1_decode_fc(struct file_contents *fc,
-    asn_TYPE_descriptor_t const *descriptor, void **result, bool log)
+asn1_decode_file(char const *filename, asn_TYPE_descriptor_t const *descriptor,
+    void **result)
 {
-	return asn1_decode(fc->buf, fc->buflen, descriptor, result, log);
+	FILE *file;
+	struct stat stat;
+	unsigned char *buf;
+	int error, ret;
+	asn_dec_rval_t rval;
+
+	*result = NULL;
+
+	error = file_open(filename, &file, &stat);
+	if (error)
+		return error;
+	buf = pmalloc(stat.st_blksize);
+
+again:
+	ret = fread(buf, 1, stat.st_blksize, file);
+	if (ret < 1) {
+		if (ferror(file)) {
+			error = errno;
+			if (!error)
+				error = EINVAL;
+			pr_err("File read error: %s", strerror(error));
+			goto midfail;
+		}
+		if (feof(file)) {
+			error = pr_err("File ended prematurely");
+			goto midfail;
+		}
+		error = pr_err("Reached supposedly dead code");
+		goto midfail;
+	}
+
+	rval = ber_decode(descriptor, result, buf, ret);
+	switch (rval.code) {
+	case RC_OK:
+		if (feof(file))
+			break;
+		if (fread(buf, 1, stat.st_blksize, file) > 0) {
+			error = pr_err("File has padding after the DER content");
+			goto midfail;
+		}
+		if (ferror(file)) {
+			error = errno;
+			if (!error)
+				error = EINVAL;
+			pr_err("File read error: %s", strerror(error));
+			goto midfail;
+		}
+		if (feof(file))
+			break;
+		error = pr_err("Reached supposedly dead code");
+		goto midfail;
+	case RC_WMORE:
+		goto again;
+	case RC_FAIL:
+		error = pr_err("Error decoding DER around byte %zu",
+		    rval.consumed);
+		goto midfail;
+	}
+
+	free(buf);
+	fclose(file);
+
+	error = validate(descriptor, *result, true);
+	if (error)
+		goto latefail;
+
+	return 0;
+
+midfail:
+	free(buf);
+	fclose(file);
+latefail:
+	/* Must free partial object according to API contracts */
+	ASN_STRUCT_FREE(*descriptor, *result);
+	return error;
 }

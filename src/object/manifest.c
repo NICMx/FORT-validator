@@ -3,6 +3,8 @@
 
 #include "object/manifest.h"
 
+#include <errno.h>
+
 #include "algorithm.h"
 #include "asn1/asn1c/Manifest.h"
 #include "asn1/decode.h"

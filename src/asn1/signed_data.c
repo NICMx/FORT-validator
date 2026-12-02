@@ -1,5 +1,7 @@
 #include "asn1/signed_data.h"
 
+#include <errno.h>
+
 #include "algorithm.h"
 #include "asn1/asn1c/ContentTypePKCS7.h"
 #include "asn1/asn1c/MessageDigest.h"

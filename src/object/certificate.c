@@ -1,5 +1,6 @@
 #include "object/certificate.h"
 
+#include <errno.h>
 #include <openssl/asn1t.h>
 #include <openssl/bio.h>
 #if OPENSSL_VERSION_MAJOR >= 3

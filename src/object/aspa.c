@@ -1,5 +1,7 @@
 #include "object/aspa.h"
 
+#include <errno.h>
+
 #include "asn1/asn1c/ASProviderAttestation.h"
 #include "asn1/decode.h"
 #include "config.h"

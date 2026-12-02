@@ -1,5 +1,7 @@
 #include "object/roa.h"
 
+#include <errno.h>
+
 #include "asn1/asn1c/RouteOriginAttestation.h"
 #include "asn1/decode.h"
 #include "log.h"
