@@ -76,7 +76,6 @@ fort_SOURCES += types/address.h types/address.c
 fort_SOURCES += types/array.h
 fort_SOURCES += types/arraylist.h
 fort_SOURCES += types/asn.h
-fort_SOURCES += types/aspa.h types/aspa.c
 fort_SOURCES += types/fnstack.h types/fnstack.c
 fort_SOURCES += types/map.h types/map.c
 fort_SOURCES += types/name.h types/name.c
@@ -88,6 +87,7 @@ fort_SOURCES += types/sorted_array.h types/sorted_array.c
 fort_SOURCES += types/str.h types/str.c
 fort_SOURCES += types/uri.c types/uri.h
 fort_SOURCES += types/uthash.h
+fort_SOURCES += types/vap.h types/vap.c
 fort_SOURCES += types/vrp.c types/vrp.h
 fort_SOURCES += types/vthread.c types/vthread.h
 

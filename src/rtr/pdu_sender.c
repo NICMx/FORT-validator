@@ -205,7 +205,7 @@ send_router_key_pdu(int fd, uint8_t version,
 }
 
 int
-send_aspa_announce_pdu(int fd, uint8_t version, struct aspa const *aspa)
+send_aspa_announce_pdu(int fd, uint8_t version, struct vap const *aspa)
 {
 	static const uint8_t type = PDU_TYPE_ASPA;
 	unsigned char *buf, *loc;

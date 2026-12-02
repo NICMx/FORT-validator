@@ -1,24 +1,46 @@
 #ifndef SRC_RTR_DB_VPT_H_
 #define SRC_RTR_DB_VPT_H_
 
+#include <sys/queue.h>
 #include "types/address.h"
-#include "types/aspa.h"
 #include "types/router_key.h"
 #include "types/serial.h"
+#include "types/uthash.h"
+#include "types/vap.h"
 #include "types/vrp.h"
 
 struct vp_table;
 
+struct vrp_node {
+	struct vrp data;
+	union {
+		STAILQ_ENTRY(vrp_node) ls;
+		UT_hash_handle ht;
+	} h; /* hook */
+};
+
+struct rk_node {
+	struct router_key data;
+	UT_hash_handle hh;
+};
+
+struct vap_node {
+	struct vap *v;
+	UT_hash_handle hh;
+};
+
 struct vp_table *vpt_create(void);
 void vpt_destroy(struct vp_table *);
 
+void vpt_add_vrp(struct vp_table *, struct vrp_node *);
+void vpt_add_vap(struct vp_table *, struct vap *);
 int vpt_join(struct vp_table *, struct vp_table *);
 
 unsigned int vpt_vrp_count(struct vp_table *);
 unsigned int vpt_vrp4_count(struct vp_table *);
 unsigned int vpt_vrp6_count(struct vp_table *);
 unsigned int vpt_rk_count(struct vp_table *);
-unsigned int vpt_aspa_count(struct vp_table *);
+unsigned int vpt_vap_count(struct vp_table *);
 uint16_t vpt_session(struct vp_table *);
 serial_t vpt_serial(struct vp_table *);
 
@@ -33,15 +55,16 @@ typedef int (*rk_foreach_cb)(struct router_key const *, void *);
 int vpt_foreach_rk(struct vp_table const *, rk_foreach_cb, void *);
 void vpt_rm_rk(struct vp_table *, struct router_key const *);
 
-typedef int (*aspa_foreach_cb)(struct aspa const *, void *);
-int vpt_foreach_aspa(struct vp_table const *, aspa_foreach_cb, void *);
+typedef int (*vap_foreach_cb)(struct vap const *, void *);
+int vpt_foreach_vap(struct vp_table const *, vap_foreach_cb, void *);
 
-int rtrhandler_handle_vrp4(struct vp_table *, uint32_t,
-    struct ipv4_prefix const *, uint8_t);
-int rtrhandler_handle_vrp6(struct vp_table *, uint32_t,
-    struct ipv6_prefix const *, uint8_t);
+STAILQ_HEAD(vrp_list, vrp_node);
+void vrps_queue_v4(struct vrp_list *, uint32_t, struct ipv4_prefix *, uint8_t);
+void vrps_queue_v6(struct vrp_list *, uint32_t, struct ipv6_prefix *, uint8_t);
+void vrps_commit(struct vp_table *, struct vrp_list *);
+void vrps_clear(struct vrp_list *);
+
 int rtrhandler_handle_rk(struct vp_table *, unsigned char const *,
     uint32_t, unsigned char const *);
-int rtrhandler_handle_aspa(struct vp_table *, struct aspa *);
 
 #endif /* SRC_RTR_DB_VPT_H_ */

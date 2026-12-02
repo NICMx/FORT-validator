@@ -43,9 +43,9 @@ tbl: table
 tmp: temporal
 ts: timestamp
 uint: unsigned int
+vap: Validated ASPA Payload
 vp: Validated Payload
 vpt: Validated Payload Table
 vrp: Validated ROA Payload (RFC 6811)
-vrps: Validated ROA Payloads
 
 Single-character variables are always generic counters.

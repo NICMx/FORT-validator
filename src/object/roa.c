@@ -19,8 +19,8 @@ decode_roa(struct signed_object *so, struct RouteOriginAttestation **result)
 }
 
 static int
-____handle_roa_v4(struct validation_thread *vt, struct resources *parent,
-    unsigned long asn, struct ROAIPAddress *roa_addr)
+collect_vrp_v4(struct resources *parent, unsigned long asn,
+    struct ROAIPAddress *roa_addr, struct vrp_list *vrps)
 {
 	struct ipv4_prefix pfx;
 	unsigned long maxlen;
@@ -34,13 +34,10 @@ ____handle_roa_v4(struct validation_thread *vt, struct resources *parent,
 	pr_clutter("address: %s/%u", addr2str4(&pfx.addr, buf), pfx.len);
 
 	if (roa_addr->maxLength != NULL) {
-		error = asn_INTEGER2ulong(roa_addr->maxLength, &maxlen);
-		if (error) {
-			if (errno) {
-				pr_err("Error casting ROA's IPv4 maxLength: %s",
-				    strerror(errno));
-			}
-			return pr_err("The ROA's IPv4 maxLength isn't a valid unsigned long");
+		if (asn_INTEGER2ulong(roa_addr->maxLength, &maxlen) < 0) {
+			error = errno;
+			pr_err("Invalid maxLength: %s", strerror(error));
+			return error;
 		}
 		pr_clutter("maxLength: %lu", maxlen);
 
@@ -63,12 +60,13 @@ ____handle_roa_v4(struct validation_thread *vt, struct resources *parent,
 		    addr2str4(&pfx.addr, buf), pfx.len);
 	}
 
-	return rtrhandler_handle_vrp4(vt->tbl, asn, &pfx, maxlen);
+	vrps_queue_v4(vrps, asn, &pfx, maxlen);
+	return 0;
 }
 
 static int
-____handle_roa_v6(struct validation_thread *vt, struct resources *parent,
-    unsigned long asn, struct ROAIPAddress *roa_addr)
+collect_vrp_v6(struct resources *parent, unsigned long asn,
+    struct ROAIPAddress *roa_addr, struct vrp_list *vrps)
 {
 	struct ipv6_prefix pfx;
 	unsigned long maxlen;
@@ -82,13 +80,10 @@ ____handle_roa_v6(struct validation_thread *vt, struct resources *parent,
 	pr_clutter("address: %s/%u", addr2str6(&pfx.addr, buf), pfx.len);
 
 	if (roa_addr->maxLength != NULL) {
-		error = asn_INTEGER2ulong(roa_addr->maxLength, &maxlen);
-		if (error) {
-			if (errno) {
-				pr_err("Error casting ROA's IPv6 maxLength: %s",
-				    strerror(errno));
-			}
-			return pr_err("The ROA's IPv6 maxLength isn't a valid unsigned long");
+		if (asn_INTEGER2ulong(roa_addr->maxLength, &maxlen) < 0) {
+			error = errno;
+			pr_err("Invalid maxLength: %s", strerror(error));
+			return error;
 		}
 		pr_clutter("maxLength: %lu", maxlen);
 
@@ -111,26 +106,27 @@ ____handle_roa_v6(struct validation_thread *vt, struct resources *parent,
 		    addr2str6(&pfx.addr, buf), pfx.len);
 	}
 
-	return rtrhandler_handle_vrp6(vt->tbl, asn, &pfx, maxlen);
+	vrps_queue_v6(vrps, asn, &pfx, maxlen);
+	return 0;
 }
 
 static int
-____handle_roa(struct validation_thread *vt, struct resources *parent,
-    unsigned long asn, uint8_t family, struct ROAIPAddress *roa_addr)
+collect_vrp(struct resources *parent, unsigned long asn, uint8_t family,
+    struct ROAIPAddress *roa_addr, struct vrp_list *vrps)
 {
 	switch (family) {
 	case 1: /* IPv4 */
-		return ____handle_roa_v4(vt, parent, asn, roa_addr);
+		return collect_vrp_v4(parent, asn, roa_addr, vrps);
 	case 2: /* IPv6 */
-		return ____handle_roa_v6(vt, parent, asn, roa_addr);
+		return collect_vrp_v6(parent, asn, roa_addr, vrps);
 	}
 
 	return pr_err("Unknown family value: %u", family);
 }
 
 static int
-__handle_roa(struct validation_thread *vt, struct RouteOriginAttestation *roa,
-    struct resources *parent)
+collect_vrps(struct RouteOriginAttestation *roa, struct resources *parent,
+    struct vrp_list *vrps)
 {
 	struct ROAIPAddressFamily *block;
 	unsigned long version;
@@ -189,9 +185,9 @@ __handle_roa(struct validation_thread *vt, struct RouteOriginAttestation *roa,
 			return pr_err("ROA's address list array is NULL.");
 
 		for (a = 0; a < block->addresses.list.count; a++) {
-			error = ____handle_roa(vt, parent, asn,
+			error = collect_vrp(parent, asn,
 			    block->addressFamily.buf[1],
-			    block->addresses.list.array[a]);
+			    block->addresses.list.array[a], vrps);
 			if (error)
 				return error;
 		}
@@ -212,6 +208,7 @@ roa_traverse(struct validation_thread *vt, struct cache_mapping const *map,
 	struct signed_object so;
 	struct rpki_certificate ee;
 	struct RouteOriginAttestation *roa;
+	struct vrp_list vrps;
 	int error;
 
 	/* Prepare */
@@ -234,8 +231,13 @@ roa_traverse(struct validation_thread *vt, struct cache_mapping const *map,
 	error = signed_object_validate(&so, &ee, &arcs);
 	if (error)
 		goto end4;
-	error = __handle_roa(vt, roa, ee.resources);
+	STAILQ_INIT(&vrps);
+	error = collect_vrps(roa, ee.resources, &vrps);
+	if (error)
+		goto end5;
+	vrps_commit(vt->tbl, &vrps);
 
+end5:	vrps_clear(&vrps);
 end4:	cer_cleanup(&ee);
 	ASN_STRUCT_FREE(asn_DEF_RouteOriginAttestation, roa);
 end2:	signed_object_cleanup(&so);

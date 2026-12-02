@@ -1,4 +1,4 @@
-#include "types/aspa.h"
+#include "types/vap.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -6,27 +6,27 @@
 #include "types/array.h"
 
 void
-aspa_refget(struct aspa *aspa)
+vap_refget(struct vap *vap)
 {
-	aspa->refs++;
+	vap->refs++;
 }
 
 void
-aspa_refput(struct aspa *aspa)
+vap_refput(struct vap *vap)
 {
-	if ((aspa->refs--) <= 1) {
-		free(aspa->providers.asids);
-		free(aspa);
+	if ((vap->refs--) <= 1) {
+		free(vap->providers.asids);
+		free(vap);
 	}
 }
 
 int
-aspa_print(struct aspa const *aspa, void *arg)
+vap_print(struct vap const *vap, void *arg)
 {
 	array_index i;
-	printf("- [ASPA customerASID:%u\n", aspa->customer);
-	for (i = 0; i < aspa->providers.count; i++)
-		printf("    [Provider:%u]\n", aspa->providers.asids[i]);
+	printf("- [ASPA customerASID:%u\n", vap->customer);
+	for (i = 0; i < vap->providers.count; i++)
+		printf("    [Provider:%u]\n", vap->providers.asids[i]);
 	printf("  ]\n");
 	return 0;
 }
