@@ -961,7 +961,8 @@ cannot_decode(struct extension_metadata const *meta)
  * Otherwise returns error code.
  */
 int
-validate_public_key_hash(X509 *cert, ASN1_OCTET_STRING *hash, char const *hash_name)
+validate_public_key_hash(X509 *cert, ASN1_OCTET_STRING *hash,
+    char const *hash_name)
 {
 	X509_PUBKEY OPENSSL4_CONST *pubkey;
 	const unsigned char *spk;
@@ -992,14 +993,8 @@ validate_public_key_hash(X509 *cert, ASN1_OCTET_STRING *hash, char const *hash_n
 	 * the AKI's SHA-1, then I'm also indirectly checking the children vs
 	 * parent relationship.
 	 *
-	 * Also, what's with using a hash as identifier? That's an accident
-	 * waiting to happen...
-	 *
 	 * Bottom line, I don't know. But better be safe than sorry, so here's
 	 * the validation.
-	 *
-	 * I feel like I'm losing so much performance because the RFCs are so
-	 * wishy-washy about what is our realm and what is not.
 	 */
 
 	/* Get the SPK (ask libcrypto) */
@@ -1014,17 +1009,31 @@ validate_public_key_hash(X509 *cert, ASN1_OCTET_STRING *hash, char const *hash_n
 	hash_data = ASN1_STRING_get0_data(hash);
 	hash_len = ASN1STR_LEN(hash);
 
-	/* Hash the SPK, compare SPK hash with the SKI */
+#if OPENSSL_VERSION_NUMBER < 0x40100000L
 	if (hash_len < 0 || SIZE_MAX < hash_len) {
-		return pr_err("%s length (%" ASN1STR_LEN_FORMATTER ") is out of bounds. (0-%zu)",
+		return pr_err("%s length (%d) is out of bounds. (0-%zu)",
 		    ext_ski()->name, hash_len, SIZE_MAX);
 	}
-	/* FIXME the max limit needs to be a lot less than SIZE_MAX. */
-	if (spk_len < 0 || SIZE_MAX < spk_len) {
-		return pr_err("The Subject Public Key length (%d) is out of bounds. (0-%zu)",
-		    spk_len, SIZE_MAX);
+#endif
+	/*
+	 * 16384 is extremely arbitrary. This if is more intended to sanitize
+	 * the annoying libcrypto-induced int-to-size_t conversion than to
+	 * prevent us from iterating too much.
+	 *
+	 * But for completeness sake: RSA PKCS #1 v1.5 with SHA-256 (ie. the
+	 * algorithm specified by RFC 7935) is seemingly effectively required to
+	 * length 270 bytes: 256 modulus + 3 exponent + relevant DER assembly.
+	 *
+	 * I went with a much higher limit to shield this from blowing up if
+	 * they change the algorithm in the future. The actual public key
+	 * validation lies elsewhere.
+	 */
+	if (spk_len < 0 || 16384 < spk_len) {
+		return pr_err("The Subject Public Key length (%d) is out of bounds. (0-%d)",
+		    spk_len, 16384);
 	}
 
+	/* Compare SPK hash with the SKI */
 	error = hash_validate(hash_get_sha1(), spk, spk_len, hash_data, hash_len);
 	if (error > 0) {
 		pr_err("The Subject Public Key's hash does not match the %s.",
