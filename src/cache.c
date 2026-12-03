@@ -94,7 +94,7 @@ typedef validation_verdict (*dl_cb)(struct cache_node *rpp);
 
 /*
  * When concurrency is at play, you need @lock to access @nodes and @seq.
- * @name, @enabled and @download stay constant through the validation.
+ * @name and @enabled stay constant through the validation.
  *
  * @lock also protects the nodes' @state and @hh, which have additional rules.
  * (See cache_node.)
