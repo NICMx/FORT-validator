@@ -23,20 +23,12 @@ struct vp_table {
 	struct vap_node *vaps;
 
 	struct rtr_index rtr;
-
-	pthread_mutex_t lock;
 };
 
 struct vp_table *
 vpt_create(void)
 {
-	struct vp_table *table;
-
-	table = pzalloc(sizeof(struct vp_table));
-	panic_on_fail(pthread_mutex_init(&table->lock, NULL),
-	    "pthread_mutex_init");
-
-	return table;
+	return pzalloc(sizeof(struct vp_table));
 }
 
 void
@@ -67,12 +59,9 @@ vpt_destroy(struct vp_table *table)
 
 	rtridx_cleanup(&table->rtr);
 
-	pthread_mutex_destroy(&table->lock);
-
 	free(table);
 }
 
-/* Does not lock the mutex! */
 void
 vpt_add_vrp(struct vp_table *table, struct vrp_node *new,
     struct vrp_counters *counters)
@@ -150,10 +139,7 @@ merge_providers(struct aspa_providers *old, struct aspa_providers *new)
 	return result;
 }
 
-/*
- * Does not lock the mutex!
- * Steals ownership of new->v.
- */
+/* Steals ownership of new->v. */
 static unsigned int
 __vpt_add_vap(struct vp_table *table, struct vap_node *new)
 {
@@ -182,16 +168,10 @@ unsigned int
 vpt_add_vap(struct vp_table *table, struct vap *vap)
 {
 	struct vap_node *node;
-	unsigned int count;
 
 	node = pzalloc(sizeof(struct vap_node));
 	node->v = vap;
-
-	mutex_lock(&table->lock);
-	count = __vpt_add_vap(table, node);
-	mutex_unlock(&table->lock);
-
-	return count;
+	return __vpt_add_vap(table, node);
 }
 
 static int
@@ -200,13 +180,9 @@ add_router_key(struct vp_table *table, struct rk_node *new)
 	struct rk_node *old;
 	int error;
 
-	mutex_lock(&table->lock);
-
 	errno = 0;
 	HASH_REPLACE(hh, table->router_keys, data, sizeof(new->data), new, old);
 	error = errno;
-
-	mutex_unlock(&table->lock);
 
 	if (error) {
 		pr_err("Router Key couldn't be added to hash table: %s",
@@ -617,12 +593,10 @@ vrps_commit(struct vp_table *table, struct vrp_list *vrps,
 		STAILQ_FOREACH(vrp, vrps, h.ls)
 			trc_vrp(&vrp->data);
 
-	mutex_lock(&table->lock);
 	while ((vrp = STAILQ_FIRST(vrps)) != NULL) {
 		STAILQ_REMOVE_HEAD(vrps, h.ls);
 		vpt_add_vrp(table, vrp, counters);
 	}
-	mutex_unlock(&table->lock);
 }
 
 void
