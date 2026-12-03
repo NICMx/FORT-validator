@@ -35,18 +35,6 @@ force_safe_umask(void)
 		umask(mask | 022);
 }
 
-static int
-queue_tal(char const *tal_path, void *arg)
-{
-	if (task_enqueue_tal(tal_path) < 1) {
-		pr_err("Could not enqueue task '%s'; abandoning validation.",
-		    tal_path);
-		return EINVAL;
-	}
-
-	return 0;
-}
-
 static void *
 claim_work(void *arg)
 {
@@ -108,21 +96,30 @@ clean_and_export_vpt(struct vp_table *vpt)
 static struct vp_table *
 __validation_cycle(void)
 {
+	struct tals tals;
+	struct tal *tal;
 	struct validation_thread *threads; /* array */
 	unsigned int t;
 	struct vp_table *vpt;
 	int error;
 
-	if (cache_prepare() != 0)
+	tals = tals_load();
+	if (tals.count == 0)
 		return NULL;
 
 	task_start();
-
-	if (foreach_file(fortcfg.tal, ".tal", true, queue_tal, NULL) != 0)
-		goto cancel;
+	for (t = 0; t < tals.count; t++) {
+		tal = &tals.array[t];
+		if (task_enqueue_tal(tal) < 1) {
+			pr_err("Could not enqueue task '%s'", tal->path);
+			goto task;
+		}
+	}
 
 	if (report_enable() != 0)
-		goto cancel;
+		goto task;
+	if (cache_prepare() != 0)
+		goto report;
 
 	threads = vthreads_create();
 
@@ -143,12 +140,6 @@ __validation_cycle(void)
 
 	vpt = task_stopped() ? NULL : vthreads_commit(threads);
 
-//		// FIXME
-//		stats_set_tal_vrps(thread->tal_file, "ipv4",
-//		    vpt_vrp4_count(thread->db));
-//		stats_set_tal_vrps(thread->tal_file, "ipv6",
-//		    vpt_vrp6_count(thread->db));
-
 	vthreads_destroy(threads);
 	report_disable();
 	task_stop();
@@ -160,10 +151,21 @@ __validation_cycle(void)
 
 	cache_commit();
 
+	for (t = 0; t < tals.count; t++) {
+		tal = &tals.array[t];
+		stats_set_tal_vrps(tal->path, "ipv4", &tal->stats.vrps4);
+		stats_set_tal_vrps(tal->path, "ipv6", &tal->stats.vrps6);
+	}
+
+	tals_cleanup(&tals);
+
 	return vpt;
 
-cancel:
+report:
+	report_disable();
+task:
 	task_stop();
+	tals_cleanup(&tals);
 	return NULL;
 }
 

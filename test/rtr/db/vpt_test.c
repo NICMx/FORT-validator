@@ -113,6 +113,7 @@ START_TEST(test_basic_vrp)
 	struct ipv4_prefix prefix4;
 	struct ipv6_prefix prefix6;
 	struct vp_table *table;
+	struct vrp_counters counters = { 0 };
 	array_index i;
 
 	STAILQ_INIT(&list);
@@ -167,7 +168,7 @@ START_TEST(test_basic_vrp)
 	vrps_queue_v6(&list, 10, &prefix6, 127);
 	vrps_queue_v6(&list, 10, &prefix6, 127);
 
-	vrps_commit(table, &list);
+	vrps_commit(table, &list, &counters);
 
 	/* Check table contents */
 	memset(vrps_found, 0, sizeof(vrps_found));
@@ -176,6 +177,8 @@ START_TEST(test_basic_vrp)
 	ck_assert_int_eq(TOTAL_VRPS, total_found);
 	for (i = 0; i < TOTAL_VRPS; i++)
 		ck_assert_int_eq(true, vrps_found[i]);
+	ck_assert_uint_eq(counters.v4, 5);
+	ck_assert_uint_eq(counters.v6, 5);
 
 	vpt_destroy(table);
 }

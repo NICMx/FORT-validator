@@ -22,9 +22,6 @@ struct vp_table {
 	struct rk_node *router_keys;
 	struct vap_node *vaps;
 
-	unsigned int total_vrps_v4;
-	unsigned int total_vrps_v6;
-
 	struct rtr_index rtr;
 
 	pthread_mutex_t lock;
@@ -77,7 +74,8 @@ vpt_destroy(struct vp_table *table)
 
 /* Does not lock the mutex! */
 void
-vpt_add_vrp(struct vp_table *table, struct vrp_node *new)
+vpt_add_vrp(struct vp_table *table, struct vrp_node *new,
+    struct vrp_counters *counters)
 {
 	struct vrp_node *old;
 
@@ -86,10 +84,11 @@ vpt_add_vrp(struct vp_table *table, struct vrp_node *new)
 
 	HASH_REPLACE(h.ht, table->vrps, data, sizeof(new->data), new, old);
 	if (old == NULL) {
-		switch (new->data.addr_fam) {
-		case AF_INET:	table->total_vrps_v4++; break;
-		case AF_INET6:	table->total_vrps_v6++; break;
-		}
+		if (counters)
+			switch (new->data.addr_fam) {
+			case AF_INET:  counters->v4++; break;
+			case AF_INET6: counters->v6++; break;
+			}
 	} else {
 		free(old);
 	}
@@ -155,7 +154,7 @@ merge_providers(struct aspa_providers *old, struct aspa_providers *new)
  * Does not lock the mutex!
  * Steals ownership of new->v.
  */
-static void
+static unsigned int
 __vpt_add_vap(struct vp_table *table, struct vap_node *new)
 {
 	struct vap_node *old;
@@ -165,29 +164,34 @@ __vpt_add_vap(struct vp_table *table, struct vap_node *new)
 
 	HASH_REPLACE(hh, table->vaps, v->customer, sizeof(new->v->customer),
 	    new, old);
-	if (old != NULL) {
-		merge = merge_providers(&old->v->providers, &new->v->providers);
+	if (old == NULL)
+		return 1;
 
-		free(new->v->providers.asids);
-		new->v->providers = merge;
+	merge = merge_providers(&old->v->providers, &new->v->providers);
 
-		free(old->v->providers.asids);
-		free(old->v);
-		free(old);
-	}
+	free(new->v->providers.asids);
+	new->v->providers = merge;
+
+	free(old->v->providers.asids);
+	free(old->v);
+	free(old);
+	return 0;
 }
 
-void
+unsigned int
 vpt_add_vap(struct vp_table *table, struct vap *vap)
 {
 	struct vap_node *node;
+	unsigned int count;
 
 	node = pzalloc(sizeof(struct vap_node));
 	node->v = vap;
 
 	mutex_lock(&table->lock);
-	__vpt_add_vap(table, node);
+	count = __vpt_add_vap(table, node);
 	mutex_unlock(&table->lock);
+
+	return count;
 }
 
 static int
@@ -226,7 +230,7 @@ vpt_join(struct vp_table *dst, struct vp_table *src)
 
 	HASH_ITER(h.ht, src->vrps, vrp, tmpv) {
 		HASH_DELETE(h.ht, src->vrps, vrp);
-		vpt_add_vrp(dst, vrp);
+		vpt_add_vrp(dst, vrp, NULL);
 	}
 
 	HASH_ITER(hh, src->router_keys, rk, tmpk) {
@@ -604,7 +608,8 @@ vrps_queue_v6(struct vrp_list *vrps, uint32_t as, struct ipv6_prefix *pfx,
 }
 
 void
-vrps_commit(struct vp_table *table, struct vrp_list *vrps)
+vrps_commit(struct vp_table *table, struct vrp_list *vrps,
+    struct vrp_counters *counters)
 {
 	struct vrp_node *vrp;
 
@@ -613,12 +618,10 @@ vrps_commit(struct vp_table *table, struct vrp_list *vrps)
 			trc_vrp(&vrp->data);
 
 	mutex_lock(&table->lock);
-
 	while ((vrp = STAILQ_FIRST(vrps)) != NULL) {
 		STAILQ_REMOVE_HEAD(vrps, h.ls);
-		vpt_add_vrp(table, vrp);
+		vpt_add_vrp(table, vrp, counters);
 	}
-
 	mutex_unlock(&table->lock);
 }
 
@@ -637,18 +640,6 @@ unsigned int
 vpt_vrp_count(struct vp_table *table)
 {
 	return table ? HASH_CNT(h.ht, table->vrps) : 0;
-}
-
-unsigned int
-vpt_vrp4_count(struct vp_table *table)
-{
-	return table ? table->total_vrps_v4 : 0;
-}
-
-unsigned int
-vpt_vrp6_count(struct vp_table *table)
-{
-	return table ? table->total_vrps_v6 : 0;
 }
 
 unsigned int

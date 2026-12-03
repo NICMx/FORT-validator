@@ -35,7 +35,7 @@ struct rpki_certificate {
 	struct resources *resources;
 	struct extension_uris uris;
 
-	struct tal *tal;			/* Only needed by TAs for now */
+	struct tal *tal;
 	struct rpki_certificate *parent;
 	struct rpp rpp;				/* Nonexistent on EEs */
 

@@ -94,7 +94,7 @@ mock_resources(struct vp_table *tbl, uint32_t as)
 	STAILQ_INIT(&list);
 	add_v4(&list, "192.0.2.0", 24, 32, as);
 	add_v6(&list, "200:db8::", 96, 120, as);
-	vrps_commit(tbl, &list);
+	vrps_commit(tbl, &list, NULL);
 
 	add_rk(tbl, as);
 	_add_aspa(tbl, as);
@@ -610,6 +610,7 @@ static void
 mock_order(struct vp_table *tbl, bool both)
 {
 	struct vrp_list list;
+	struct vrp_counters counters = { 0 };
 
 	STAILQ_INIT(&list);
 
@@ -620,7 +621,10 @@ mock_order(struct vp_table *tbl, bool both)
 		add_v6(&list, "2001:db8:2::", 48, 48, 1);
 	}
 
-	vrps_commit(tbl, &list);
+	vrps_commit(tbl, &list, &counters);
+
+	ck_assert_uint_eq(both ? 2 : 1, counters.v4);
+	ck_assert_uint_eq(both ? 2 : 1, counters.v4);
 }
 
 START_TEST(test_delta_order)

@@ -127,8 +127,8 @@ cancel:	free(providers);
 }
 
 static int
-collect_aspa(struct validation_thread *vt, struct ASProviderAttestation *aspa,
-    struct resources *parent)
+collect_aspa(struct ASProviderAttestation *aspa,
+    struct resources *parent, struct vap **_vap)
 {
 	struct vap *vap;
 	int error;
@@ -147,7 +147,7 @@ collect_aspa(struct validation_thread *vt, struct ASProviderAttestation *aspa,
 	if (error)
 		goto fail;
 
-	vpt_add_vap(vt->tbl, vap);
+	*_vap = vap;
 	return 0;
 
 fail:	vap_refput(vap);
@@ -163,6 +163,7 @@ aspa_traverse(struct validation_thread *vt, struct cache_mapping const *map,
 	struct signed_object so;
 	struct rpki_certificate ee;
 	struct ASProviderAttestation *aspa;
+	struct vap *vap;
 	int error;
 
 	/* Prepare */
@@ -185,7 +186,10 @@ aspa_traverse(struct validation_thread *vt, struct cache_mapping const *map,
 	error = signed_object_validate(&so, &ee, &arcs);
 	if (error)
 		goto end4;
-	error = collect_aspa(vt, aspa, ee.resources);
+	error = collect_aspa(aspa, ee.resources, &vap);
+	if (error)
+		goto end4;
+	atomic_fetch_add(&ee.tal->stats.vaps, vpt_add_vap(vt->tbl, vap));
 
 end4:	cer_cleanup(&ee);
 	ASN_STRUCT_FREE(asn_DEF_ASProviderAttestation, aspa);
