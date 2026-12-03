@@ -1280,7 +1280,6 @@ is_base64Binary(char chr)
 	    || chr == '+' || chr == '/' || chr == '=';
 }
 
-/* TODO remember to set up a file size limit */
 static enum token_read_result
 state_publish_content(struct rrdp_xml_reader *rdr)
 {

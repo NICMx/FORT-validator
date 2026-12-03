@@ -239,7 +239,7 @@ execvp_rsync(struct rsync_task *task, int fds[2][2])
 		args[i++] = fortcfg.rsync.program;
 		args[i++] = "-tz";
 		args[i++] = "--contimeout=20";
-		args[i++] = "--max-size=5MB";
+		args[i++] = "--max-size=4MB";
 		args[i++] = "--timeout=15";
 		args[i++] = (char *)uri_str(&task->url);
 		args[i++] = task->path;
@@ -275,7 +275,7 @@ execvp_rsync(struct rsync_task *task, int fds[2][2])
 		args[i++] = "-rtz";
 		args[i++] = "--omit-dir-times";
 		args[i++] = "--contimeout=20";
-		args[i++] = "--max-size=20MB";
+		args[i++] = "--max-size=4MB";
 		args[i++] = "--timeout=15";
 		args[i++] = "--exclude=.*";
 		args[i++] = "--include=*/";

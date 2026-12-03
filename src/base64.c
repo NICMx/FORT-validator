@@ -227,6 +227,7 @@ b64d2f_init(struct base64decode2file *b64, char *filename)
 	}
 
 	b64->filename = filename;
+	b64->decoded = 0;
 	return 0;
 
 fail:	free(filename);
@@ -244,13 +245,15 @@ b64_write(struct base64decode2file *b64, int len)
 		pr_err("Attempting to write a negative byte count: %d", len);
 		return EINVAL;
 	}
-
 	buflen = len;
-	if (fwrite(b64->buf, 1, buflen, b64->file) != buflen) {
-		pr_err("Cannot write data to %s: Generic failure",
+
+	b64->decoded += buflen;
+	if (b64->decoded > (1u << 22u))
+		return pr_err("File exceeds %u bytes", (1u << 22u));
+
+	if (fwrite(b64->buf, 1, buflen, b64->file) != buflen)
+		return pr_err("Cannot write data to %s: Generic failure",
 		    b64->filename);
-		return EINVAL;
-	}
 
 	return sha256_update(b64->hasher, b64->buf, buflen);
 }
