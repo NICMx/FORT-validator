@@ -25,6 +25,8 @@ struct base64decode2file {
 	char *filename;
 	/* File where we're writing the decoded data */
 	FILE *file;
+	/* Bytes written so far */
+	size_t decoded;
 
 	EVP_MD_CTX *hasher;
 };
