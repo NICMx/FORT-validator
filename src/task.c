@@ -39,15 +39,8 @@ task_name(struct validation_task *task)
 static void
 task_free(struct validation_task *task)
 {
-	switch (task->type) {
-	case VTT_RPP:
+	if (task->type == VTT_RPP)
 		cer_free(task->u.rpp.ca);
-		break;
-	case VTT_TAL:
-		free(task->u.tal);
-		break;
-	}
-
 	free(task);
 }
 
@@ -173,6 +166,7 @@ task_enqueue_rpp(struct cache_mapping const *map,
 	ca = pzalloc(sizeof(struct rpki_certificate));
 	uri_copy(&ca->map.url, &map->url);
 	ca->map.path = pstrdup(map->path);
+	ca->tal = parent->tal;
 	ca->parent = parent;
 	atomic_init(&ca->refcount, 1);
 

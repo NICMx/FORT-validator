@@ -101,6 +101,10 @@ tal_init(struct tal *tal, char const *path)
 
 	tal->path = pstrdup(path);
 	uris_init(&tal->urls);
+	atomic_init(&tal->stats.vrps4, 0);
+	atomic_init(&tal->stats.vrps6, 0);
+	atomic_init(&tal->stats.rks, 0);
+	atomic_init(&tal->stats.vaps, 0);
 
 	error = parse_tal(tal, (char *)file.buf);
 	if (error) {
@@ -238,8 +242,9 @@ tals_load(void)
 
 	result.capacity = 5;
 	result.array = pmalloc(result.capacity * sizeof(struct tal));
+	result.count = 0;
 
-	if (foreach_file(fortcfg.tal, ".tal", true, load_tal, NULL) != 0) {
+	if (foreach_file(fortcfg.tal, ".tal", true, load_tal, &result) != 0) {
 		tals_cleanup(&result);
 		memset(&result, 0, sizeof(result));
 	}
