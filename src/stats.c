@@ -95,7 +95,7 @@ stats_gauge_set(struct stats_gauge *gauge, unsigned int value)
 }
 
 void
-stats_set_tal_vrps(char const *tal_path, char const *proto, unsigned int value)
+stats_set_tal_vrps(char const *tal_path, char const *proto, atomic_uint *value)
 {
 	char const *ta, *dot;
 	size_t talen;
@@ -123,7 +123,7 @@ stats_set_tal_vrps(char const *tal_path, char const *proto, unsigned int value)
 		return;
 	}
 
-	add_gauge(key, keylen - 1, value);
+	add_gauge(key, keylen - 1, atomic_fetch_add(value, 0));
 }
 
 struct stats_buffer {

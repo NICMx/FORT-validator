@@ -29,7 +29,7 @@ task_name(struct validation_task *task)
 	case VTT_RPP:
 		return uri_str(&task->u.rpp.ca->map.url);
 	case VTT_TAL:
-		return task->u.tal;
+		return task->u.tal->path;
 	}
 
 	pr_panic("Unknown task type: %u", task->type);
@@ -125,7 +125,7 @@ task_teardown(void)
 	pthread_cond_destroy(&awakener);
 }
 
-static int
+static unsigned int
 enqueue_task(struct validation_task *task)
 {
 	mutex_lock(&lock);
@@ -145,13 +145,13 @@ enqueue_task(struct validation_task *task)
 }
 
 unsigned int
-task_enqueue_tal(char const *tal_path)
+task_enqueue_tal(struct tal *tal)
 {
 	struct validation_task *task;
 
 	task = pmalloc(sizeof(struct validation_task));
 	task->type = VTT_TAL;
-	task->u.tal = pstrdup(tal_path);
+	task->u.tal = tal;
 
 	return enqueue_task(task);
 }

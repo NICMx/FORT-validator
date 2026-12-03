@@ -74,7 +74,7 @@ slurm_pfx_assertions_add(struct slurm_prefix *prefix, void *arg)
 	node->data = prefix->vrp;
 	if ((prefix->data_flag & SLURM_PFX_FLAG_MAX_LENGTH) == 0)
 		node->data.max_prefix_length = node->data.prefix_length;
-	vpt_add_vrp(arg, node);
+	vpt_add_vrp(arg, node, NULL);
 
 	return 0;
 }

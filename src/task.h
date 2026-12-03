@@ -15,7 +15,7 @@ enum validation_task_type {
 struct validation_task {
 	enum validation_task_type type;
 	union {
-		char *tal;
+		struct tal *tal;
 		struct {
 			struct rpki_certificate *ca;
 			bool force_fallback;
@@ -32,7 +32,7 @@ void task_teardown(void);
 
 char const *task_name(struct validation_task *);
 bool task_stopped(void);
-unsigned int task_enqueue_tal(char const *);
+unsigned int task_enqueue_tal(struct tal *);
 unsigned int task_enqueue_rpp(struct cache_mapping const *,
     struct rpki_certificate *, bool);
 void task_requeue_dormant(struct validation_task *);

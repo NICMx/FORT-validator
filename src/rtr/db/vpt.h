@@ -29,16 +29,19 @@ struct vap_node {
 	UT_hash_handle hh;
 };
 
+struct vrp_counters {
+	unsigned int v4;
+	unsigned int v6;
+};
+
 struct vp_table *vpt_create(void);
 void vpt_destroy(struct vp_table *);
 
-void vpt_add_vrp(struct vp_table *, struct vrp_node *);
-void vpt_add_vap(struct vp_table *, struct vap *);
+void vpt_add_vrp(struct vp_table *, struct vrp_node *, struct vrp_counters *);
+unsigned int vpt_add_vap(struct vp_table *, struct vap *);
 int vpt_join(struct vp_table *, struct vp_table *);
 
 unsigned int vpt_vrp_count(struct vp_table *);
-unsigned int vpt_vrp4_count(struct vp_table *);
-unsigned int vpt_vrp6_count(struct vp_table *);
 unsigned int vpt_rk_count(struct vp_table *);
 unsigned int vpt_vap_count(struct vp_table *);
 uint16_t vpt_session(struct vp_table *);
@@ -61,7 +64,7 @@ int vpt_foreach_vap(struct vp_table const *, vap_foreach_cb, void *);
 STAILQ_HEAD(vrp_list, vrp_node);
 void vrps_queue_v4(struct vrp_list *, uint32_t, struct ipv4_prefix *, uint8_t);
 void vrps_queue_v6(struct vrp_list *, uint32_t, struct ipv6_prefix *, uint8_t);
-void vrps_commit(struct vp_table *, struct vrp_list *);
+void vrps_commit(struct vp_table *, struct vrp_list *, struct vrp_counters *);
 void vrps_clear(struct vrp_list *);
 
 int rtrhandler_handle_rk(struct vp_table *, unsigned char const *,

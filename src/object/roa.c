@@ -211,6 +211,7 @@ roa_traverse(struct validation_thread *vt, struct cache_mapping const *map,
 	struct rpki_certificate ee;
 	struct RouteOriginAttestation *roa;
 	struct vrp_list vrps;
+	struct vrp_counters counters = { 0 };
 	int error;
 
 	/* Prepare */
@@ -237,7 +238,12 @@ roa_traverse(struct validation_thread *vt, struct cache_mapping const *map,
 	error = collect_vrps(roa, ee.resources, &vrps);
 	if (error)
 		goto end5;
-	vrps_commit(vt->tbl, &vrps);
+
+	vrps_commit(vt->tbl, &vrps, &counters);
+	if (counters.v4 != 0)
+		atomic_fetch_add(&ee.tal->stats.vrps4, counters.v4);
+	if (counters.v6 != 0)
+		atomic_fetch_add(&ee.tal->stats.vrps6, counters.v6);
 
 end5:	vrps_clear(&vrps);
 end4:	cer_cleanup(&ee);

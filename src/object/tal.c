@@ -89,40 +89,35 @@ premature:
 	return pr_err("The TAL seems to end prematurely at line '%s'.", fc);
 }
 
-static struct tal *
-tal_create(char const *path)
+static int
+tal_init(struct tal *tal, char const *path)
 {
-	struct tal *tal;
 	struct file_contents file;
+	int error;
 
-	if (file_load(path, &file, false) != 0)
-		return NULL;
+	error = file_load(path, &file, false);
+	if (error)
+		return error;
 
-	tal = pzalloc(sizeof(struct tal));
 	tal->path = pstrdup(path);
 	uris_init(&tal->urls);
-	atomic_init(&tal->refcount, 1);
 
-	if (parse_tal(tal, (char *)file.buf) != 0) {
+	error = parse_tal(tal, (char *)file.buf);
+	if (error) {
 		uris_cleanup(&tal->urls, uri_cleanup);
 		free(tal->path);
-		free(tal);
-		tal = NULL;
 	}
 
 	file_free(&file);
-	return tal;
+	return error;
 }
 
-void
+static void
 tal_cleanup(struct tal *tal)
 {
-	if (atomic_fetch_sub(&tal->refcount, 1) == 1) {
-		free(tal->spki);
-		uris_cleanup(&tal->urls, uri_cleanup);
-		free(tal->path);
-		free(tal);
-	}
+	free(tal->spki);
+	uris_cleanup(&tal->urls, uri_cleanup);
+	free(tal->path);
 }
 
 static validation_verdict
@@ -135,7 +130,6 @@ validate_ta(struct validation_thread *vt, struct tal *tal,
 	ta = pzalloc(sizeof(struct rpki_certificate));
 	map_copy(&ta->map, ta_map);
 	ta->tal = tal;
-	atomic_fetch_add(&tal->refcount, 1);
 	atomic_init(&ta->refcount, 1);
 
 	vv = cer_traverse(vt, ta, false);
@@ -185,42 +179,78 @@ try_urls(struct validation_thread *vt, struct tal *tal, char const *proto,
 }
 
 validation_verdict
-tal_traverse(struct validation_thread *vt, char const *path)
+tal_traverse(struct validation_thread *vt, struct tal *tal)
 {
-	struct tal *tal;
 	validation_verdict vv;
 
-	fnstack_push(file_basename(path));
-
-	tal = tal_create(path);
-	if (!tal) {
-		vv = VV_FAIL;
-		goto end1;
-	}
+	fnstack_push(file_basename(tal->path));
 
 	/* Online attempts */
 	pr_trc("Trying HTTP refresh.");
 	vv = try_urls(vt, tal, "https:", fquery_refresh_https);
 	if (vv != VV_FAIL)
-		goto end2;
+		goto pop;
 	pr_trc("Trying rsync refresh.");
 	vv = try_urls(vt, tal, "rsync:", fquery_refresh_rsync);
 	if (vv != VV_FAIL)
-		goto end2;
+		goto pop;
 	/* Offline fallback attempts */
 	pr_trc("Trying HTTP fallback.");
 	vv = try_urls(vt, tal, "https:", fquery_fallback_https);
 	if (vv != VV_FAIL)
-		goto end2;
+		goto pop;
 	pr_trc("Trying rsync fallback.");
 	vv = try_urls(vt, tal, "rsync:", fquery_fallback_rsync);
 	if (vv != VV_FAIL)
-		goto end2;
+		goto pop;
 
 	pr_err("None of the TAL URIs yielded a successful traversal.");
 	vv = VV_FAIL;
-
-end2:	tal_cleanup(tal);
-end1:	fnstack_pop();
+pop:
+	fnstack_pop();
 	return vv;
+}
+
+static int
+load_tal(char const *filename, void *_tals)
+{
+	struct tals *tals = _tals;
+	int error;
+
+	if ((tals->count + 1) >= tals->capacity) {
+		tals->capacity *= 2;
+		tals->array = prealloc(tals->array,
+		    tals->capacity * sizeof(struct tal));
+	}
+
+	error = tal_init(&tals->array[tals->count], filename);
+	if (error)
+		return error;
+
+	tals->count++;
+	return 0;
+}
+
+struct tals
+tals_load(void)
+{
+	struct tals result;
+
+	result.capacity = 5;
+	result.array = pmalloc(result.capacity * sizeof(struct tal));
+
+	if (foreach_file(fortcfg.tal, ".tal", true, load_tal, NULL) != 0) {
+		tals_cleanup(&result);
+		memset(&result, 0, sizeof(result));
+	}
+
+	return result;
+}
+
+void
+tals_cleanup(struct tals *tals)
+{
+	array_index t;
+	for (t = 0; t < tals->count; t++)
+		tal_cleanup(&tals->array[t]);
 }

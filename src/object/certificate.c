@@ -833,6 +833,7 @@ cer_init_ee(struct rpki_certificate *ee, struct rpki_certificate *parent,
 	ee->type = CERTYPE_EE;
 	ee->policy = RPKI_POLICY_RFC6484;
 	ee->resources = resources_create(RPKI_POLICY_RFC6484, force_inherit);
+	ee->tal = parent->tal;
 	ee->parent = parent;
 	atomic_init(&ee->refcount, 1);
 
@@ -847,8 +848,6 @@ __cer_cleanup(struct rpki_certificate *cer)
 		X509_free(cer->x509);
 	resources_destroy(cer->resources);
 	exturis_cleanup(&cer->uris);
-	if (cer->tal)
-		tal_cleanup(cer->tal);
 	rpp_cleanup(&cer->rpp);
 	querier_free(cer->querier);
 }
