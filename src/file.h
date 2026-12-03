@@ -14,6 +14,9 @@
 
 #include "types/str.h"
 
+/* Decent generic buffer size for reading */
+#define FILE_READ_BUFFER_SIZE 4096
+
 /*
  * The entire contents of the file, loaded into a buffer.
  *

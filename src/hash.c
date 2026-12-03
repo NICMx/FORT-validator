@@ -82,18 +82,21 @@ hash_file(struct hash_algorithm const *algorithm, char const *filename,
     unsigned char *result, size_t *result_size)
 {
 	FILE *file;
-	struct stat stat;
 	unsigned char *buffer;
 	size_t consumed;
 	EVP_MD_CTX *ctx;
 	unsigned int hash_size;
 	int error;
 
-	error = file_open(filename, &file, &stat);
-	if (error)
+	file = fopen(filename, "rb");
+	if (file == NULL) {
+		error = errno;
+		pr_err("Could not open '%s' for reading: %s",
+		    filename, strerror(error));
 		return error;
+	}
 
-	buffer = pmalloc(stat.st_blksize);
+	buffer = pmalloc(FILE_READ_BUFFER_SIZE);
 
 	ctx = EVP_MD_CTX_new();
 	if (ctx == NULL)
@@ -105,7 +108,7 @@ hash_file(struct hash_algorithm const *algorithm, char const *filename,
 	}
 
 	do {
-		consumed = fread(buffer, 1, stat.st_blksize, file);
+		consumed = fread(buffer, 1, FILE_READ_BUFFER_SIZE, file);
 		if (ferror(file)) {
 			error = errno;
 			if (!error)
@@ -132,11 +135,12 @@ hash_file(struct hash_algorithm const *algorithm, char const *filename,
 
 	if (result_size)
 		*result_size = hash_size;
+	error = 0;
 
 end:
 	EVP_MD_CTX_free(ctx);
 	free(buffer);
-	file_close(file);
+	fclose(file);
 	return error;
 }
 

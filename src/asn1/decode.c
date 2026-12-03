@@ -84,20 +84,23 @@ asn1_decode_file(char const *filename, asn_TYPE_descriptor_t const *descriptor,
     void **result)
 {
 	FILE *file;
-	struct stat stat;
 	unsigned char *buf;
 	int error, ret;
 	asn_dec_rval_t rval;
 
 	*result = NULL;
 
-	error = file_open(filename, &file, &stat);
-	if (error)
+	file = fopen(filename, "rb");
+	if (file == NULL) {
+		error = errno;
+		pr_err("Could not open file for reading: %s", strerror(error));
 		return error;
-	buf = pmalloc(stat.st_blksize);
+	}
+
+	buf = pmalloc(FILE_READ_BUFFER_SIZE);
 
 again:
-	ret = fread(buf, 1, stat.st_blksize, file);
+	ret = fread(buf, 1, FILE_READ_BUFFER_SIZE, file);
 	if (ret < 1) {
 		if (ferror(file)) {
 			error = errno;
@@ -119,7 +122,7 @@ again:
 	case RC_OK:
 		if (feof(file))
 			break;
-		if (fread(buf, 1, stat.st_blksize, file) > 0) {
+		if (fread(buf, 1, FILE_READ_BUFFER_SIZE, file) > 0) {
 			error = pr_err("File has padding after the DER content");
 			goto midfail;
 		}
