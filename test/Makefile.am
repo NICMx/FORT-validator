@@ -12,7 +12,7 @@ if USE_TESTS
 # <mumble>_CFLAGS is not defined.
 # Otherwise it must be included manually:
 # 	mumble_mumble_CFLAGS = ${AM_CFLAGS} flag1 flag2 flag3 ...
-AM_CFLAGS =  -Wall -Wpedantic
+AM_CFLAGS =  -Wall -Wpedantic -Wno-gnu-zero-variadic-macro-arguments
 # Strip unused symbols (Reduces the need for superfluous #includes & mocks)
 AM_CFLAGS += -Os -flto
 AM_CFLAGS += -std=c99 -D_XOPEN_SOURCE=700

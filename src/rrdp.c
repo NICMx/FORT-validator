@@ -875,7 +875,8 @@ json2steps(json_t *jsteps, struct rrdp_ctx *ctx, struct files_ht *files)
 {
 	char const *jkey;
 	json_t *child;
-	struct rrdp_step *step, *prev;
+	struct rrdp_step *step = NULL;
+	struct rrdp_step *prev;
 	BIGNUM *diff;
 	array_index s, sn;
 	int error;
