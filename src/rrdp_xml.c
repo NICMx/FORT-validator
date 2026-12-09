@@ -1427,7 +1427,7 @@ start_publish(struct rrdp_xml_reader *rdr)
 	filename = cseq_next(rdr->rrdp_seq, &rdr->c.sd.pathid);
 	if (!filename)
 		return TRR_ERR;
-	if (b64d2f_init(&rdr->c.sd.b64, filename) != 0)
+	if (b64d2f_init(&rdr->c.sd.b64, &rdr->c.sd.file.uri, filename) != 0)
 		return TRR_ERR;
 
 	return TRR_OK;

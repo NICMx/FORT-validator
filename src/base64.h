@@ -7,6 +7,8 @@
 #include <stddef.h>
 #include <stdio.h>
 
+#include "types/uri.h"
+
 bool base64_decode(char *, size_t, unsigned char **, size_t *);
 
 bool base64url_decode(char const *, unsigned char **, size_t *);
@@ -22,6 +24,8 @@ struct base64decode2file {
 	/* @buf's capacity */
 	size_t bufsize;
 	/* */
+	struct uri *fileuri;
+	/* */
 	char *filename;
 	/* File where we're writing the decoded data */
 	FILE *file;
@@ -31,7 +35,7 @@ struct base64decode2file {
 	EVP_MD_CTX *hasher;
 };
 
-int b64d2f_init(struct base64decode2file *, char *);
+int b64d2f_init(struct base64decode2file *, struct uri *, char *);
 int b64d2f_write(struct base64decode2file *, char const *, size_t);
 int b64d2f_finish(struct base64decode2file *, unsigned char[EVP_MAX_MD_SIZE]);
 void b64d2f_destroy(struct base64decode2file *);

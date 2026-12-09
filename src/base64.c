@@ -200,7 +200,7 @@ prepare_buf(struct base64decode2file *b64, size_t data_len)
  * base64decode2file's must always be b64d2f_destroy()ed, even if this fails.
  */
 int
-b64d2f_init(struct base64decode2file *b64, char *filename)
+b64d2f_init(struct base64decode2file *b64, struct uri *uri, char *filename)
 {
 	int error;
 
@@ -226,6 +226,7 @@ b64d2f_init(struct base64decode2file *b64, char *filename)
 		goto fail;
 	}
 
+	b64->fileuri = uri;
 	b64->filename = filename;
 	b64->decoded = 0;
 	return 0;
@@ -249,7 +250,8 @@ b64_write(struct base64decode2file *b64, int len)
 
 	b64->decoded += buflen;
 	if (b64->decoded > (1u << 22u))
-		return pr_err("File exceeds %u bytes", (1u << 22u));
+		return pr_err("File '%s' exceeds %u bytes",
+		    uri_str(b64->fileuri), (1u << 22u));
 
 	if (fwrite(b64->buf, 1, buflen, b64->file) != buflen)
 		return pr_err("Cannot write data to %s: Generic failure",
