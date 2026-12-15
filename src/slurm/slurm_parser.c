@@ -121,6 +121,10 @@ set_prefix(json_t *object, bool is_assertion, struct slurm_prefix *result,
 	clone = pstrdup(str_prefix);
 
 	token = strtok(clone, "/");
+	if (token == NULL) {
+		free(clone);
+		return pr_op_err("Invalid SLURM prefix '%s'.", str_prefix);
+	}
 	isv4 = strchr(token, ':') == NULL;
 	if (isv4)
 		error = prefix4_parse(token, &prefixv4);

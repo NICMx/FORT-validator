@@ -33,6 +33,7 @@ check_PROGRAMS += pdu_stream.test
 check_PROGRAMS += rrdp.test
 check_PROGRAMS += rsync.test
 check_PROGRAMS += serial.test
+check_PROGRAMS += slurm_parser.test
 check_PROGRAMS += tal.test
 check_PROGRAMS += uri.test
 check_PROGRAMS += uthash.test
@@ -72,6 +73,9 @@ rsync_test_LDADD = ${MY_LDADD}
 
 serial_test_SOURCES = types/serial_test.c
 serial_test_LDADD = ${MY_LDADD}
+
+slurm_parser_test_SOURCES = slurm/slurm_parser_test.c
+slurm_parser_test_LDADD = ${MY_LDADD}
 
 tal_test_SOURCES = tal_test.c
 tal_test_LDADD = ${MY_LDADD}
